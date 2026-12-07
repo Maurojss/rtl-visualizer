@@ -1,0 +1,11 @@
+{
+  "description": "Single D flip-flop with asynchronous active-high reset",
+  "top_module": "register_reset",
+  "expected": {
+    "registers": [
+      {"name": "q", "width": 1, "ff_type": "DFFR", "clock": "clk",
+       "reset": {"signal": "reset", "type": "asynchronous", "polarity": "positive"}}
+    ],
+    "total_flip_flops": 1
+  }
+}

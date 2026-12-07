@@ -1,0 +1,77 @@
+# Referência de deployment isolado.
+#
+# ATENÇÃO: estes arquivos NÃO foram executados no ambiente onde o projeto foi
+# desenvolvido (docker não está instalado). Eles codificam o endurecimento
+# pretendido e devem ser validados antes de qualquer uso real.
+
+services:
+  backend:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile.backend
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m,noexec,nosuid
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    environment:
+      RTLV_CORS_ORIGINS: "http://localhost:8080"
+      # síntese sem sandbox permanece desligada; use o serviço `synthesizer`
+      RTLV_ALLOW_UNSANDBOXED_SYNTHESIS: "0"
+    expose:
+      - "8000"
+    networks:
+      - internal
+    mem_limit: 512m
+    pids_limit: 128
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile.frontend
+    ports:
+      - "8080:8080"
+    read_only: true
+    tmpfs:
+      - /var/cache/nginx
+      - /var/run
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
+      # nginx alpine precisa destes para dropar privilégio ao worker
+      - CHOWN
+      - SETGID
+      - SETUID
+      - NET_BIND_SERVICE
+    depends_on:
+      - backend
+    networks:
+      - internal
+    restart: unless-stopped
+
+  # Perfil opcional: roda yosys sem rede, com filesystem somente leitura.
+  # Suba com: docker compose --profile sandbox up
+  synthesizer:
+    image: hdlc/yosys:latest
+    profiles: ["sandbox"]
+    network_mode: "none"
+    read_only: true
+    tmpfs:
+      - /work:size=128m,noexec,nosuid,nodev
+    user: "1000:1000"
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    mem_limit: 512m
+    pids_limit: 64
+
+networks:
+  internal:
+    driver: bridge
+    internal: true

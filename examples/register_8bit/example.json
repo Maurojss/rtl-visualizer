@@ -1,0 +1,10 @@
+{
+  "description": "8-bit D flip-flop bank, positive clock, no reset",
+  "top_module": "register_8bit",
+  "expected": {
+    "registers": [
+      {"name": "q", "width": 8, "ff_type": "DFF", "clock": "clk", "reset": null}
+    ],
+    "total_flip_flops": 8
+  }
+}

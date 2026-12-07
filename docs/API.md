@@ -1,0 +1,127 @@
+# API
+
+Base: `http://127.0.0.1:8000`. O frontend fala com `/api` via proxy do Vite.
+
+## GET /api/health
+
+```bash
+curl -s http://127.0.0.1:8000/api/health
+```
+
+```json
+{
+  "status": "ok",
+  "service": "rtl-visualizer",
+  "version": "0.1.0",
+  "limits": {
+    "max_file_bytes": 2097152,
+    "max_request_bytes": 6291456,
+    "max_files": 32,
+    "max_modules": 200,
+    "max_source_lines": 20000
+  },
+  "tools": { "yosys": { "tool": "yosys", "available": false, "path": null, "version": null } }
+}
+```
+
+## GET /api/examples
+
+Lista os projetos de referência de `examples/`.
+
+```json
+{ "examples": [ { "name": "counter", "top_module": "counter",
+                  "files": ["counter.sv"],
+                  "description": "4-bit counter with asynchronous reset..." } ] }
+```
+
+## GET /api/examples/{name}
+
+Retorna o texto dos arquivos do exemplo. Nome restrito a `[A-Za-z0-9_-]`.
+
+## POST /api/analyze
+
+`multipart/form-data`:
+
+| Campo | Tipo | Obrigatório | Padrão |
+|---|---|---|---|
+| `files` | arquivo(s) | sim | — |
+| `project_name` | texto | não | `untitled` |
+| `top_module` | texto | não | detectado |
+| `run_synthesis` | `true/false` | não | `true` |
+
+```bash
+curl -s -F "files=@examples/counter/counter.sv" \
+     -F "project_name=counter-demo" \
+     -F "top_module=counter" \
+     http://127.0.0.1:8000/api/analyze | python3 -m json.tool
+```
+
+Resposta 200 — trecho:
+
+```json
+{
+  "ir_version": "1.0.0",
+  "project": { "name": "counter-demo", "top_module": "counter", "files": ["counter.sv"] },
+  "modules": [{
+    "name": "counter",
+    "registers": [{
+      "name": "count", "width": 4, "ff_type": "DFFR",
+      "clock": "clk", "clock_edge": "posedge",
+      "reset": { "signal": "reset", "type": "asynchronous", "polarity": "positive",
+                 "value": "4'b0000" }
+    }],
+    "components": [ ... ],
+    "connections": [ ... ]
+  }],
+  "rtl_stats": { "flip_flops": 4, "gates": 1, ... },
+  "synthesis": { "tool": "yosys", "status": "unavailable", "available": false,
+                 "message": "Yosys is not installed on this host, ..." }
+}
+```
+
+### Erros
+
+| HTTP | Quando | Corpo |
+|---|---|---|
+| 400 | sem arquivos, upload ilegível, nome inválido | `{"detail": {...}}` |
+| 413 | arquivo/requisição/contagem acima do limite | `{"detail": {...}}` |
+| 415 | extensão não permitida, conteúdo não textual | `{"detail": {"code","message"}}` |
+| 422 | conteúdo não parece RTL | `{"detail": {"code":"UP1010","message":...}}` |
+| 429 | mais de 20 análises por 60 s por cliente | `{"detail": {...}}` |
+| 504 | análise excedeu 20 s | `{"detail": "analysis timed out"}` |
+| 500 | falha inesperada (não esperada em uso normal) | `{"detail": "Internal Server Error"}` |
+
+Erros de *design* (sintaxe inválida, módulo ausente) **não** são HTTP 4xx: a
+requisição foi processada e o resultado traz `diagnostics` com severidade
+`error`. Isso permite mostrar o diagnóstico junto do código na interface.
+
+### Regras de validação de upload
+
+- extensão em `.v .sv .vh .svh`;
+- arquivo não vazio;
+- até 2 MiB por arquivo e 6 MiB por requisição;
+- até 32 arquivos;
+- UTF-8 válido, sem NUL, sem caracteres de controle;
+- precisa conter `module`/`package`/`interface` no início de linha;
+- nome de arquivo sem componentes de diretório.
+
+## CORS
+
+Origens permitidas: `RTLV_CORS_ORIGINS` (padrão
+`http://localhost:5173,http://127.0.0.1:5173`). Sem credenciais.
+
+## Cabeçalhos de resposta
+
+`X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`,
+`Referrer-Policy: no-referrer`, `Cache-Control: no-store`.
+
+## Variáveis de ambiente
+
+| Variável | Efeito |
+|---|---|
+| `RTLV_CORS_ORIGINS` | lista separada por vírgula |
+| `RTLV_MAX_FILE_BYTES` / `RTLV_MAX_REQUEST_BYTES` | limites |
+| `RTLV_MAX_FILES` / `RTLV_MAX_MODULES` / `RTLV_MAX_SOURCE_LINES` | limites |
+| `RTLV_ANALYSIS_TIMEOUT` | segundos |
+| `RTLV_YOSYS_BIN` | caminho explícito do yosys |
+| `RTLV_ALLOW_UNSANDBOXED_SYNTHESIS` | `1` habilita yosys fora de container |

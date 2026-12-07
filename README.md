@@ -1,0 +1,148 @@
+# RTL Visualizer
+
+Plataforma de análise e visualização de circuitos digitais a partir de código
+Verilog / SystemVerilog. O código RTL é analisado sintaticamente, elaborado em uma
+representação estrutural própria (registradores, operadores, rede de conexões) e
+exibido como esquemático navegável.
+
+Estado: **MVP funcional** — análise RTL, inferência de registradores, esquemático
+estrutural e inspetor. A síntese lógica é opcional e honestamente reportada.
+
+---
+
+## O que este projeto faz (e o que não faz)
+
+Faz:
+
+- valida e lê arquivos `.v`, `.sv`, `.vh`, `.svh`;
+- tokeniza e faz parsing recursivo (sem regex sobre o código como mecanismo de análise);
+- identifica módulos, portas, sinais, parâmetros e instâncias;
+- infere registradores com largura, clock, borda, reset (sync/async, polaridade,
+  valor) e enable;
+- distingue lógica combinacional de sequencial e sinaliza latches inferidos;
+- constrói o grafo estrutural (somadores, comparadores, muxes, portas, constantes)
+  com conexões pin-a-pin e rastreabilidade até a linha do código;
+- renderiza tudo em React Flow, com inspeção, tabela de registradores, código-fonte
+  e relatório de estatísticas.
+
+Não faz (ainda), e o produto diz isso na interface:
+
+- não sintetiza sem um sintetizador instalado — o relatório de síntese aparece como
+  `unavailable`, com o motivo;
+- não estima área, LUTs ou frequência;
+- não executa código do usuário;
+- não suporta `generate`, `function`/`task`, `interface`, `package` ou `struct`
+  (o parser devolve diagnóstico, não silêncio).
+
+Lista completa em [`docs/SUPPORTED_FEATURES.md`](docs/SUPPORTED_FEATURES.md).
+
+---
+
+## Requisitos
+
+- Python 3.11+
+- Node.js 20+
+- (opcional) Yosys, apenas para o adaptador de síntese
+
+Verificado nesta máquina: Python 3.11.2, Node 26, npm 11. Ausentes: `yosys`,
+`verilator`, `slang`, `surelog`, `docker`.
+
+---
+
+## Subir o projeto
+
+Terminal 1 — backend:
+
+```bash
+cd backend
+python3 -m venv .venv
+.venv/bin/pip install -r requirements.txt
+.venv/bin/uvicorn app.main:app --reload --port 8000
+```
+
+Terminal 2 — frontend:
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+Abra <http://localhost:5173>. O Vite faz proxy de `/api` para `127.0.0.1:8000`.
+
+Sem frontend, a API é utilizável direto:
+
+```bash
+curl -s -F "files=@examples/counter/counter.sv" \
+     -F "project_name=demo" \
+     http://127.0.0.1:8000/api/analyze | python3 -m json.tool
+```
+
+---
+
+## Testes
+
+```bash
+# backend: parser, elaboração, IR, segurança de upload, API
+cd backend && .venv/bin/python -m pytest -q
+
+# frontend: layout do grafo
+cd frontend && npm run test
+
+# tipos + build de produção
+cd frontend && npm run typecheck && npm run build
+```
+
+Estado atual: **47 testes de backend** e **8 testes de frontend** passando.
+
+---
+
+## Estrutura
+
+```text
+rtl-visualizer/
+├── backend/
+│   ├── app/
+│   │   ├── analyzers/     lexer → parser → elaborador → engine
+│   │   ├── api/           rotas HTTP
+│   │   ├── core/          configuração e limites
+│   │   ├── models/        IR v1 (Pydantic)
+│   │   ├── security/      upload e rate limit
+│   │   └── synthesis/     adaptador Yosys (opcional, com gate de política)
+│   ├── tests/
+│   └── requirements.txt
+├── frontend/
+│   └── src/
+│       ├── circuit/       layout em camadas + nó customizado
+│       ├── components/    sidebar, canvas, inspetor, workspace
+│       ├── pages/         dashboard
+│       ├── services/      cliente da API
+│       ├── store/         estado (zustand)
+│       └── types/         contrato do IR
+├── examples/              7 casos de referência (6 válidos + inválidos)
+├── docs/                  arquitetura, API, modelo de dados, segurança
+├── .agents/               papéis e skills da equipe
+├── scripts/
+└── docker/
+```
+
+---
+
+## Documentação
+
+| Documento | Conteúdo |
+|---|---|
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | fluxo do dado, decisões, limites |
+| [docs/DATA_MODEL.md](docs/DATA_MODEL.md) | contrato do IR v1.0.0 |
+| [docs/API.md](docs/API.md) | endpoints, erros, exemplos |
+| [docs/SECURITY.md](docs/SECURITY.md) | modelo de ameaça e controles |
+| [docs/SUPPORTED_FEATURES.md](docs/SUPPORTED_FEATURES.md) | subconjunto aceito |
+| [ROADMAP.md](ROADMAP.md) | fases e marcos |
+| [TASKS.md](TASKS.md) | trabalho aberto |
+| [PROJECT_STATUS.md](PROJECT_STATUS.md) | evidências do que está pronto |
+
+---
+
+## Licença
+
+Uso acadêmico e educacional. Sem garantia de adequação a fluxo de produção.

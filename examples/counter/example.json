@@ -1,0 +1,12 @@
+{
+  "description": "4-bit counter with asynchronous reset and an incrementer in the datapath",
+  "top_module": "counter",
+  "expected": {
+    "registers": [
+      {"name": "count", "width": 4, "ff_type": "DFFR", "clock": "clk",
+       "reset": {"signal": "reset", "type": "asynchronous", "polarity": "positive"}}
+    ],
+    "components_include": ["add"],
+    "total_flip_flops": 4
+  }
+}

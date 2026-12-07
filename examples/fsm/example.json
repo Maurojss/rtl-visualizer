@@ -1,0 +1,11 @@
+{
+  "description": "Three-state FSM: registered state, combinational next-state and output logic",
+  "top_module": "fsm",
+  "expected": {
+    "registers": [
+      {"name": "state", "width": 2, "ff_type": "DFFR", "clock": "clk"}
+    ],
+    "combinational": ["next_state", "busy"],
+    "total_flip_flops": 2
+  }
+}

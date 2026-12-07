@@ -1,0 +1,109 @@
+# Funcionalidades suportadas
+
+Este documento existe para que a ferramenta não prometa o que não entrega. Se um
+construto não está aqui, ele deve produzir diagnóstico — não interpretação
+silenciosa.
+
+## Suportado
+
+### Arquivos
+
+`.v`, `.sv`, `.vh`, `.svh` (headers são lidos como código; não há pré-processador).
+Múltiplos arquivos por análise, com instâncias resolvidas entre eles.
+
+### Módulos e portas
+
+- `module` / `endmodule`, com `#(parameter …)` ou `parameter`/`localparam` no corpo;
+- portas ANSI (`input logic [7:0] d`) e não-ANSI (`input [7:0] d;`);
+- `input`, `output`, `inout` (inout é declarado, mas não conectado em instância);
+- vetores empacotados `[msb:lsb]`, com expressões constantes e parâmetros
+  (ex.: `[W-1:0]`), `signed`.
+
+### Declarações
+
+`logic`, `reg`, `wire`, `bit`, `integer`; múltiplos nomes por declaração;
+tipos definidos por `typedef` (largura herdada do `[msb:lsb]` do typedef).
+
+### Blocos sequenciais
+
+- `always_ff @(posedge clk)` e `always @(posedge clk)`;
+- `always_ff @(posedge clk or posedge reset)` (reset assíncrono);
+- `negedge` em clock e em reset;
+- `@(posedge clk, posedge reset)` — vírgula também é aceita;
+- `if`/`else`, `case`/`endcase`, `casez`, `casex`, `default`;
+- atribuição não bloqueante `<=` e bloqueante `=`.
+
+Inferências:
+
+| Situação no RTL | Resultado |
+|---|---|
+| alvo com borda, sem reset | `DFF` |
+| `if (en) q <= d;` sem else | `DFFE` + mux de retenção |
+| reset no primeiro `if`, presente na sensibilidade | `DFFR`/`DFFS`, `asynchronous` |
+| `if (rst) q <= C; else q <= d;` só com clock | `SDFF`, `synchronous` |
+| `if (!rst_n) …` | polaridade `negative` |
+| valor literal no reset | `reset.value` (ex.: `4'b0000`) |
+
+### Blocos combinacionais
+
+- `always_comb`, `always_latch`;
+- `assign` contínuo;
+- atribuição dentro de `always` sem borda (com aviso `SV2010`).
+
+### Expressões
+
+- aritméticas `+ - * / %`, unárias `- + ~ !`;
+- bit a bit `& | ^ ~^ ^~`;
+- lógicas `&& || !`;
+- comparações `== != === !== < <= > >=`;
+- deslocamentos `<< >> <<< >>>`;
+- reduções `& | ^` em contexto unário;
+- ternário `?:`;
+- concatenação `{a, b}` e replicação `{N{a}}`;
+- seleção de bit `x[i]` e parte `x[msb:lsb]`, `x[base +: width]`;
+- constantes com base (`8'hFF`, `4'b0000`, `'d5`);
+- rótulos de `enum` como constantes.
+
+### Instanciação
+
+- `mod u_inst (...)` e `mod #(.P(v)) u_inst (...)`;
+- conexão por nome `.porta(sinal)` e posicional `(sinal)`;
+- hierarquia: direção e largura dos pinos vêm da declaração do submódulo;
+- saída do submódulo dirige rede local (`alu_y`).
+
+## Não suportado (diagnóstico explícito)
+
+| Construto | Comportamento |
+|---|---|
+| `generate` / `genvar` genérico | erro de parsing |
+| `function` / `task` | erro de parsing |
+| `interface` / `modport` | erro de parsing |
+| `package` / `import` | erro de parsing |
+| `struct` / `union` | não interpretado como agregado |
+| `for` / `while` / `repeat` / `forever` em `always` | erro de parsing |
+| blocos `initial` / `final` | erro (`SV1002`) |
+| `#delay`, `wait`, `fork/join` | não suportado |
+| atribuição com inicializador na declaração | erro de parsing |
+| `inout` conectado em instância | `SV2017` |
+| instância com expressão no lugar de rede | `SV2016` |
+| pré-processador (`ifdef`, `define`, `include`) | não expandido |
+
+## Aproximações conscientes
+
+Estas não são bugs escondidos; são escolhas documentadas:
+
+1. **Largura de expressão**: usa o máximo das larguras dos operandos, não a
+   propagação exata de *bit-width* de um sintetizador.
+2. **`case` com múltiplos rótulos** (`A, B:`): a condição estrutural usa o
+   primeiro rótulo; o mux gerado representa o ramo, não a lista completa.
+3. **`casez`/`casex`**: tratados como igualdade simples (`==`).
+4. **`typedef` sem faixa**: largura 1; se o tipo tiver faixa, ela é usada.
+5. **Blocos `always` com atribuição a bits individuais** do mesmo vetor por
+   caminhos diferentes: o vetor é tratado como um todo.
+6. **Hierarquia**: a instância é um componente; o interior do submódulo é
+   visualizado trocando o módulo na barra lateral, não expandido no mesmo canvas.
+
+## Métricas
+
+`rtl_stats` conta bits de FF/latch, operadores, muxes, módulos, sinais e conexões.
+Não é área, não é LUT, não é timing.

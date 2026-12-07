@@ -1,0 +1,11 @@
+{
+  "description": "Two modules: parameterised ALU instantiated in a top-level accumulator",
+  "top_module": "top",
+  "expected": {
+    "modules": ["alu", "top"],
+    "instances": [{"module": "alu", "name": "u_alu"}],
+    "registers": [
+      {"name": "acc", "width": 8, "ff_type": "DFFR", "clock": "clk"}
+    ]
+  }
+}

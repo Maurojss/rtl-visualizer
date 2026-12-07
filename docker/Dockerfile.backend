@@ -1,0 +1,23 @@
+# Backend image. No EDA binary is installed here on purpose:
+# synthesis must run in an isolated service, never in the API container.
+FROM python:3.11-slim AS runtime
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1
+
+RUN groupadd --system --gid 10001 rtlv \
+ && useradd --system --uid 10001 --gid rtlv --home-dir /app --shell /usr/sbin/nologin rtlv
+
+WORKDIR /app
+
+COPY backend/requirements.txt ./requirements.txt
+RUN pip install --no-cache-dir -r requirements.txt
+
+COPY backend/app ./app
+
+USER 10001:10001
+EXPOSE 8000
+
+# single worker: the rate limiter is per-process
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "1"]

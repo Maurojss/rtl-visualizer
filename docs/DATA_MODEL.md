@@ -1,0 +1,183 @@
+# Modelo de dados — IR v1.0.0
+
+Contrato entre análise, API e interface. Implementado em
+`backend/app/models/ir.py`. Versão reportada em `AnalysisResult.ir_version`.
+
+## 1. Envelope
+
+```json
+{
+  "ir_version": "1.0.0",
+  "project": { "name": "counter", "top_module": "counter", "files": ["counter.sv"] },
+  "modules": [ ... ],
+  "diagnostics": [ ... ],
+  "rtl_stats": { ... },
+  "synthesis": { ... }
+}
+```
+
+`rtl_stats` e `synthesis.stats` são deliberadamente separados. O primeiro descreve
+a elaboração estrutural; o segundo só é preenchido por um sintetizador real.
+
+## 2. Módulo
+
+```jsonc
+{
+  "name": "counter",
+  "parameters": {},
+  "ports":    [ { "name": "clk", "direction": "input", "width": 1,
+                  "signed": false, "type_name": "logic", "source": {...} } ],
+  "signals":  [ { "id": "counter.clk", "name": "clk", "kind": "port", "width": 1 } ],
+  "registers":[ ... ],
+  "components":[ ... ],
+  "connections":[ ... ],
+  "instances":[ ... ],
+  "diagnostics": [],
+  "source": { "file": "counter.sv", "line": 1 }
+}
+```
+
+Invariantes validados na construção:
+
+- todo `component.id` é único no módulo;
+- toda conexão aponta para componente existente;
+- todo pino referenciado existe no componente.
+
+## 3. Registrador
+
+```json
+{
+  "id": "counter.count",
+  "module": "counter",
+  "name": "count",
+  "width": 4,
+  "ff_type": "DFFR",
+  "clock": "clk",
+  "clock_edge": "posedge",
+  "reset": { "signal": "reset", "type": "asynchronous",
+             "polarity": "positive", "value": "4'b0000" },
+  "enable": null,
+  "update_condition": null,
+  "source": { "file": "counter.sv", "line": 7 },
+  "provenance": "rtl-elaboration"
+}
+```
+
+`ff_type`: `DFF | DFFE | SDFF | DFFR | DFFS | DFFSR | LATCH`.
+`provenance`: `rtl-elaboration | synthesis | technology-mapping`.
+
+## 4. Componente
+
+```json
+{
+  "id": "counter.$op1",
+  "kind": "add",
+  "name": "add",
+  "width": 4,
+  "ports": [
+    { "name": "a", "direction": "input",  "width": 4 },
+    { "name": "b", "direction": "input",  "width": 4 },
+    { "name": "y", "direction": "output", "width": 4 }
+  ],
+  "props": { "op": "+" },
+  "source": { "file": "counter.sv", "line": 7 },
+  "provenance": "rtl-elaboration"
+}
+```
+
+`kind` possíveis:
+`input, output, register, const, instance, add, sub, mul, div, mod, neg, not, lnot,
+and, or, xor, nand, nor, xnor, land, lor, eq, ne, lt, le, gt, ge, shl, shr,
+reduce_and, reduce_or, reduce_xor, mux, concat, slice`.
+
+Convenção de pinos:
+
+| kind | entradas | saída |
+|---|---|---|
+| `input` | — | `out` |
+| `output` | `in` | — |
+| `register` | `D`, `CLK`, `RST`, `EN` | `Q` |
+| binário | `a`, `b` | `y` |
+| `mux` | `sel`, `a`, `b` | `y` |
+| `concat` | `in0..inN` | `y` |
+| `slice` | `a` | `y` |
+
+Semântica do mux: `y = sel ? a : b`.
+
+## 5. Conexão
+
+```json
+{
+  "id": "counter.$c1",
+  "src": { "component": "counter.$op1", "pin": "y" },
+  "dst": { "component": "counter.count", "pin": "D" },
+  "net": "count",
+  "width": 4
+}
+```
+
+## 6. Instância
+
+```json
+{
+  "id": "top.$inst.u_alu",
+  "module": "alu",
+  "name": "u_alu",
+  "port_map": { "a": "a", "b": "b", "op": "op", "y": "alu_y" }
+}
+```
+
+## 7. Diagnóstico
+
+```json
+{
+  "severity": "error",
+  "code": "SV2001",
+  "message": "module 'missing_block' instantiated as 'u_missing' was not found...",
+  "file": "top.sv",
+  "line": 5,
+  "column": 5
+}
+```
+
+Códigos atuais:
+
+| Código | Significado |
+|---|---|
+| `SV1001` | erro léxico |
+| `SV1002` | erro sintático |
+| `SV1009` | aninhamento profundo demais |
+| `SV2001` | módulo instanciado inexistente |
+| `SV2002` | sinal usado e não declarado |
+| `SV2003` | múltiplos drivers no mesmo sinal |
+| `SV2004` | operador/expressão não suportada |
+| `SV2005` | atribuição a sinal não declarado |
+| `SV2006` | latch inferido |
+| `SV2010` | bloco `always` sem evento de borda |
+| `SV2011` | nenhum caminho de dados após remover reset |
+| `SV2012` | alvo de atribuição inválido |
+| `SV2013` | rede lida e nunca dirigida |
+| `SV2014` | saída nunca dirigida |
+| `SV2015` | registrador dirigido por mais de um bloco |
+| `SV2016` | conexão de instância não suportada |
+| `SV2017` | porta `inout` não suportada |
+| `SV2101` | módulo duplicado |
+| `SV2102` | top module pedido não existe |
+| `SV2103` | múltiplos candidatos a top |
+| `UP1xxx` | rejeição de upload (ver SECURITY) |
+
+## 8. Estatísticas
+
+```json
+{
+  "flip_flops": 4, "latches": 0, "gates": 1, "multiplexers": 0,
+  "modules": 1, "signals": 3, "internal_nets": 6
+}
+```
+
+`flip_flops` e `latches` contam **bits**, não instâncias.
+
+## 9. Compatibilidade
+
+`ir_version` segue semver. Mudança que quebra o consumidor incrementa o major; o
+frontend exibe a versão recebida no workspace.
