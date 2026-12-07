@@ -4,11 +4,12 @@ Formato: `[P]` prioridade (1 maior), `[área]`. Tarefa só fecha com evidência.
 
 ## Aberto — alta prioridade
 
-- [ ] `[P1][síntese]` Validar o adaptador Yosys em máquina com o binário e comparar
-      contagem de FFs com `rtl_stats` no `counter`. Evidência: saída de
-      `yosys -p 'read_verilog -sv ...; stat'` anexada ao PR.
 - [ ] `[P1][segurança]` Construir e executar a imagem de sandbox (`docker/`) com
-      `--network none`, non-root, read-only, e rodar `counter.sv` nela.
+      `--network none`, non-root, read-only, e rodar `counter.sv` nela. A toolbox
+      não serve: compartilha rede e `$HOME`.
+- [ ] `[P1][netlist]` Converter o `netlist.json` do Yosys em IR
+      (`provenance="synthesis"`) e exibir a netlist no canvas. Evidência: teste
+      comparando células `$adff`/`$add` com a contagem de `synthesis.stats`.
 - [ ] `[P1][parser]` Suporte a `generate for` (desdobramento com limite explícito).
       Evidência: teste com 4 instâncias e largura correta.
 
@@ -44,9 +45,17 @@ Formato: `[P]` prioridade (1 maior), `[área]`. Tarefa só fecha com evidência.
 - [x] `[P1][ui]` Register Explorer e relatório RTL × síntese
 - [x] `[P2][rtl]` hierarquia com largura de pino vinda do submódulo
 - [x] `[P2][ui]` exportação PNG e JSON
-- [x] `[P2][qa]` 47 testes backend + 8 frontend
+- [x] `[P1][síntese]` adaptador Yosys validado contra binário real (0.66, toolbox):
+      estatísticas lidas do `netlist.json`, FF por bit, não por instância.
+      Evidência: `tests/test_synthesis.py` + tabela em `docs/ENVIRONMENT.md`.
+- [x] `[P1][qa]` testes passam com e sem Yosys instalado (55 nos dois ambientes)
+- [x] `[P1][síntese]` contagem de FF RTL = FF síntese em counter, hierarchical,
+      register_enable e fsm
+- [x] `[P2][env]` `requirements.txt` com faixas compatíveis com Python 3.11 e 3.14
+- [x] `[P2][env]` `scripts/dev-toolbox.sh` e `docs/ENVIRONMENT.md`
 
 ## Bloqueado
 
-- Síntese executável: depende de `yosys` + sandbox (nenhum dos dois nesta máquina).
-- Docker/compose: `docker` não instalado; arquivos escritos, não executados.
+- Isolamento real de execução: `docker` não instalado (há `podman` 4.3.1; a
+  composição ainda não foi portada nem executada).
+- Docker/compose: arquivos escritos, não executados.

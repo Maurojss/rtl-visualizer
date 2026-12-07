@@ -70,6 +70,19 @@ npm run dev
 
 Abra <http://localhost:5173>. O Vite faz proxy de `/api` para `127.0.0.1:8000`.
 
+### Em Endless OS, dentro de um toolbox
+
+O `/usr` do host é somente leitura, então as ferramentas de EDA ficam num
+container. Nesta máquina já existe um com Yosys 0.66, Verilator 5.048, Icarus
+13 e GTKWave:
+
+```bash
+./scripts/dev-toolbox.sh    # backend :8000 + frontend :5173, síntese habilitada
+```
+
+Detalhes, diferenças de interpretador e o aviso de que **toolbox não é sandbox
+de segurança**: [`docs/ENVIRONMENT.md`](docs/ENVIRONMENT.md).
+
 Sem frontend, a API é utilizável direto:
 
 ```bash
@@ -93,7 +106,8 @@ cd frontend && npm run test
 cd frontend && npm run typecheck && npm run build
 ```
 
-Estado atual: **47 testes de backend** e **8 testes de frontend** passando.
+Estado atual: **55 testes de backend** (nos dois ambientes: host sem Yosys e
+toolbox com Yosys 0.66) e **8 testes de frontend** passando.
 
 ---
 
@@ -136,6 +150,7 @@ rtl-visualizer/
 | [docs/DATA_MODEL.md](docs/DATA_MODEL.md) | contrato do IR v1.0.0 |
 | [docs/API.md](docs/API.md) | endpoints, erros, exemplos |
 | [docs/SECURITY.md](docs/SECURITY.md) | modelo de ameaça e controles |
+| [docs/ENVIRONMENT.md](docs/ENVIRONMENT.md) | host Endless OS × toolbox, dependências, síntese |
 | [docs/SUPPORTED_FEATURES.md](docs/SUPPORTED_FEATURES.md) | subconjunto aceito |
 | [ROADMAP.md](ROADMAP.md) | fases e marcos |
 | [TASKS.md](TASKS.md) | trabalho aberto |

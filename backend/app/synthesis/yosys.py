@@ -3,8 +3,14 @@
 The desk-level rule is simple: if the binary is absent, say so. Nothing in the
 API invents synthesis numbers. When Yosys *is* installed the adapter runs it
 with an explicit argument vector (never a shell string) inside a private
-temporary directory, and only reports statistics that it parsed from Yosys
-output.
+temporary directory, and only reports statistics that it parsed from the
+netlist Yosys actually produced.
+
+Statistics come from ``write_json`` (cell types and their real bit widths), not
+from scraping the human-readable ``stat`` block: the textual block prints
+*instance* counts ("1  $adff"), which would silently turn a 4-bit register into
+1 flip-flop. If the JSON netlist cannot be produced, the report is an error --
+it never falls back to guessed numbers.
 """
 
 from __future__ import annotations
@@ -20,6 +26,11 @@ from ..models.ir import SynthesisReport, SynthesisStats
 
 YOSYS_TIMEOUT = 30
 
+# Cell types that are sequential. Yosys emits both generic ($adff, $sdffe) and
+# gate-level ($_DFF_P_, $_SDFFE_PP0P_) names.
+_FF_MARKERS = ("DFF", "SDFF", "ADFF")
+_LATCH_MARKERS = ("DLATCH",)
+
 
 def _binary() -> str | None:
     if settings.yosys_binary:
@@ -34,7 +45,7 @@ def unavailable(reason: str) -> SynthesisReport:
 
 
 def run_yosys(top_module: str, files: list[tuple[str, str]]) -> SynthesisReport:
-    """Run ``yosys`` on the submitted sources and parse its statistic output.
+    """Run ``yosys`` on the submitted sources and parse the resulting netlist.
 
     Returns a report with ``status='error'`` on any failure; never raises.
     """
@@ -68,9 +79,13 @@ def run_yosys(top_module: str, files: list[tuple[str, str]]) -> SynthesisReport:
             sources.append(safe.name)
 
         script = workdir / "run.ys"
-        # read_verilog -sv handles the subset; hierarchy -top selects the DUT
-        lines = [f"read_verilog -sv {' '.join(sources)}", f"hierarchy -top {top_module}",
-                 "proc", "opt", "stat"]
+        lines = [
+            f"read_verilog -sv {' '.join(sources)}",
+            f"hierarchy -top {top_module}",
+            "proc",
+            "opt",
+            "write_json netlist.json",
+        ]
         script.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
         try:
@@ -94,17 +109,30 @@ def run_yosys(top_module: str, files: list[tuple[str, str]]) -> SynthesisReport:
                 message=f"could not start yosys: {exc}",
             )
 
-        if proc.returncode != 0:
+        netlist_path = workdir / "netlist.json"
+        if proc.returncode != 0 or not netlist_path.exists():
+            detail = (proc.stderr or proc.stdout or "yosys produced no netlist").strip()
             return SynthesisReport(
                 tool="yosys", available=True, status="error",
-                message=(proc.stderr or proc.stdout or "yosys failed").strip()[:2000],
+                message=detail[:2000],
             )
 
-        stats = _parse_stat(proc.stdout + proc.stderr)
+        try:
+            netlist = json.loads(netlist_path.read_text(encoding="utf-8"))
+            stats = _stats_from_netlist(netlist, top_module)
+        except (ValueError, KeyError, TypeError) as exc:
+            return SynthesisReport(
+                tool="yosys", available=True, status="error",
+                message=f"could not read the netlist written by yosys: {exc}",
+            )
+
         version = _parse_version(binary)
         return SynthesisReport(
             tool="yosys", version=version, available=True, status="ok",
-            message="gate-level statistics parsed from yosys 'stat'",
+            message=(
+                f"gate-level statistics parsed from the yosys netlist "
+                f"({stats.modules} module(s), {stats.flip_flops} FF bit(s))"
+            ),
             stats=stats,
         )
 
@@ -119,29 +147,68 @@ def _parse_version(binary: str) -> str | None:
         return None
 
 
-def _parse_stat(text: str) -> SynthesisStats:
-    """Extract the cell counters from the last '=== design hierarchy ===' block."""
-    cells: dict[str, int] = {}
-    for line in text.splitlines():
-        stripped = line.strip()
-        if not stripped or "=" in stripped[:3]:
-            continue
-        parts = stripped.split()
-        if len(parts) < 2 or not parts[-1].isdigit():
-            continue
-        name = parts[-2]
-        if name.startswith("$") or name.startswith("$_"):
-            cells[name] = int(parts[-1])
+def _cell_width(cell: dict) -> int:
+    """Width in bits of a cell, taken from its data ports (never guessed)."""
+    connections = cell.get("connections") or {}
+    for port in ("D", "A", "Y", "Q"):
+        bits = connections.get(port)
+        if isinstance(bits, list) and bits:
+            return len(bits)
+    params = cell.get("parameters") or {}
+    raw = params.get("WIDTH")
+    if isinstance(raw, str):
+        try:
+            return max(1, int(raw))
+        except ValueError:
+            # Yosys encodes wide parameters as binary strings, e.g. "00000100".
+            if set(raw) <= {"0", "1"}:
+                return max(1, int(raw, 2))
+    if isinstance(raw, int):
+        return max(1, raw)
+    return 1
 
-    ff = sum(v for k, v in cells.items() if "DFF" in k.upper() or "SDFF" in k.upper())
-    latches = sum(v for k, v in cells.items() if "DLATCH" in k.upper())
-    mux = sum(v for k, v in cells.items() if "MUX" in k.upper())
-    gates = sum(
-        v for k, v in cells.items()
-        if k.startswith("$_") and "DFF" not in k.upper()
+
+def _stats_from_netlist(netlist: dict, top_module: str) -> SynthesisStats:
+    modules = netlist.get("modules") or {}
+    if not isinstance(modules, dict) or not modules:
+        raise ValueError("netlist has no modules")
+
+    module = modules.get(top_module)
+    if module is None:
+        # hierarchy -top should leave exactly one module; pick it deterministically
+        if len(modules) != 1:
+            raise ValueError(
+                f"top module {top_module!r} not present in netlist "
+                f"(found: {', '.join(sorted(modules))})"
+            )
+        module = next(iter(modules.values()))
+
+    flip_flops = 0
+    latches = 0
+    gates = 0
+    multiplexers = 0
+
+    for cell in (module.get("cells") or {}).values():
+        cell_type = str(cell.get("type", ""))
+        upper = cell_type.upper()
+        width = _cell_width(cell)
+
+        if any(marker in upper for marker in _LATCH_MARKERS):
+            latches += width
+        elif any(marker in upper for marker in _FF_MARKERS):
+            flip_flops += width
+        elif "MUX" in upper:
+            multiplexers += 1
+        else:
+            gates += 1
+
+    return SynthesisStats(
+        flip_flops=flip_flops,
+        latches=latches,
+        gates=gates,
+        multiplexers=multiplexers,
+        modules=len(modules),
     )
-    return SynthesisStats(flip_flops=ff, latches=latches, gates=gates,
-                          multiplexers=mux)
 
 
 def probe() -> dict:

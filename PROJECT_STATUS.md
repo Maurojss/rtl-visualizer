@@ -6,13 +6,15 @@ Data da verificação: 2026-12-07. Máquina: Linux, Python 3.11.2, Node 26.13.1.
 
 | Verificação | Comando | Resultado |
 |---|---|---|
-| Testes backend | `cd backend && .venv/bin/python -m pytest -q` | **47 passed** |
+| Testes backend (host, sem Yosys) | `cd backend && .venv/bin/python -m pytest -q` | **55 passed** |
+| Testes backend (toolbox, com Yosys) | `toolbox run ... .venv-tb/bin/python -m pytest -q` | **55 passed** |
 | Tipos frontend | `cd frontend && npm run typecheck` | sem erros |
 | Testes frontend | `cd frontend && npm run test` | **8 passed** |
 | Build produção | `cd frontend && npx vite build` | `dist/` gerado, 384 kB JS |
-| API viva | `curl /api/health` | `200`, `yosys.available=false` |
+| API viva | `curl /api/health` | `200`, `yosys.available=false` no host |
 | Análise via HTTP | `curl -F files=@examples/counter/counter.sv /api/analyze` | `200`, `count` 4b `DFFR` |
 | Proxy Vite | `curl :5173/api/health` | `200` |
+| Síntese real (toolbox) | `RTLV_ALLOW_UNSANDBOXED_SYNTHESIS=1` + Yosys 0.66 | `status=ok`, FF RTL = FF Yosys nos 4 exemplos |
 
 ## Estado por funcionalidade
 
@@ -27,8 +29,9 @@ Data da verificação: 2026-12-07. Máquina: Linux, Python 3.11.2, Node 26.13.1.
 | Esquemático React Flow | pronto | `npm run build` + `layout.test.ts` |
 | Register Explorer | pronto | UI + clique → seleção |
 | Relatório RTL × síntese | pronto | `test_structural_and_synthesis_stats_are_separate` |
-| Síntese real | indisponível | `yosys` ausente; gate de política |
-| Sandbox de execução | não executado | `docker` ausente |
+| Síntese real | pronto em toolbox | Yosys 0.66; FF RTL = FF síntese em counter/hierarchical/register_enable/fsm |
+| Netlist → IR (`kind="instance"`) | não iniciado | síntese já produz o JSON, falta consumir |
+| Sandbox de execução | não executado | `docker` ausente; `podman` presente |
 | Simulação/timing | não iniciado | — |
 | Mapeamento tecnológico | não iniciado | — |
 
@@ -42,12 +45,15 @@ Data da verificação: 2026-12-07. Máquina: Linux, Python 3.11.2, Node 26.13.1.
 ## Riscos abertos
 
 1. Parser sem fuzz contínuo (DoS por entrada patológica é limitado, não provado).
-2. Adaptador Yosys não validado contra um binário real.
-3. Docker/compose não executados aqui.
+2. Isolamento real de execução não executado: a toolbox compartilha rede e
+   `$HOME`, então a síntese segue atrás de flag explícita.
+3. Docker/compose não executados aqui (`podman` existe e pode ser usado no lugar).
 4. Sem autenticação — adequado a uso local, não a exposição pública.
+5. Duas versões de Python em uso (3.11 no host, 3.14 na toolbox); a suíte passa
+   nas duas, mas não há lock único.
 
 ## Próximo passo recomendado
 
-Fechar `[P1][síntese]` em uma máquina com Yosys e comparar `rtl_stats` com `stat`
-do Yosys no `counter` e no `hierarchical`. Só então promover o relatório de síntese
-a "pronto".
+Consumir o `netlist.json` que o Yosys já produz e exibi-lo como IR
+(`provenance="synthesis"`), permitindo comparar lado a lado a estrutura RTL e a
+netlist mapeada no mesmo canvas.

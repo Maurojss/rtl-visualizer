@@ -2,6 +2,34 @@
 
 Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), semver.
 
+## [0.1.1] — 2026-12-07
+
+### Corrigido
+
+- **Adaptador Yosys reportava `ok` com estatísticas zeradas.** O parser procurava
+  o formato `nome quantidade`, mas o Yosys imprime `quantidade nome`; o resultado
+  passava como sucesso com 0 FFs. Agora as estatísticas vêm do `netlist.json`
+  (`write_json`) e a largura é contada em bits pelo port `D`, não por instância
+  (`1 $adff` de 4 bits → `flip_flops=4`). Se o netlist não for produzido, o
+  status é `error` com a saída do Yosys — nunca um número inventado.
+- Teste `test_structural_and_synthesis_stats_are_separate` assumia que o Yosys
+  nunca existe. Agora verifica o invariante nos dois ambientes.
+- `requirements.txt` fixava `pydantic==2.10.4`, que não tem wheel para cp314;
+  passou a faixas compatíveis com Python 3.11 e 3.14.
+
+### Adicionado
+
+- `tests/test_synthesis.py` (8 testes de parsing de netlist, sem precisar de Yosys).
+- `docs/ENVIRONMENT.md` — host Endless OS × toolbox, o que muda e por quê.
+- `scripts/dev-toolbox.sh` — backend e frontend dentro do toolbox com síntese
+  habilitada.
+
+### Validado
+
+- Yosys 0.66 em toolbox Debian: `counter` 4 FF, `hierarchical` 8 FF,
+  `register_enable` 8 FF, `fsm` 2 FF — idêntico a `rtl_stats`.
+- 55 testes de backend passando no host (sem Yosys) e na toolbox (com Yosys).
+
 ## [0.1.0] — 2026-12-07
 
 ### Adicionado

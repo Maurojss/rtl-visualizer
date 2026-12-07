@@ -38,16 +38,16 @@ ativo alto. **Evidência:** `tests/test_analyzer.py::test_counter_has_incremente
 
 Marco: alternar entre banco de 4 bits e quatro flip-flops no `counter`.
 
-## Fase 4 — Síntese lógica ⚠️ parcial
+## Fase 4 — Síntese lógica ✅ (com ressalva de isolamento)
 
 - [x] adaptador Yosys sem shell, com timeout e diretório privado
 - [x] separação estatística RTL × síntese
-- [x] estado `unavailable` honesto
-- [ ] execução validada em ambiente com Yosys
+- [x] estado `unavailable` honesto quando o binário falta
+- [x] execução validada com Yosys 0.66 (toolbox): FF RTL = FF síntese
+- [x] estatísticas lidas do `netlist.json`, largura em bits
 - [ ] parser de netlist → IR (`kind="instance"`/células)
 - [ ] comparação RTL × netlist na UI
-
-Bloqueio: `yosys` ausente e síntese sem sandbox bloqueada por política.
+- [ ] execução em sandbox de container (toolbox não isola rede nem `$HOME`)
 
 ## Fase 5 — Esquemático completo ⚠️ parcial
 

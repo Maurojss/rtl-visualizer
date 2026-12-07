@@ -158,16 +158,29 @@ def test_duplicate_module_detected():
 
 
 def test_structural_and_synthesis_stats_are_separate():
+    """RTL counts are always real; synthesis counts only when synthesis ran.
+
+    This must hold on a host without Yosys *and* inside a container that has it,
+    so it asserts the invariant instead of this machine's inventory.
+    """
     result = analyze_example("counter")
     assert result.synthesis is not None
-    # Yosys is absent on this host: the report must say so instead of inventing
-    assert result.synthesis.available is False
-    assert result.synthesis.status == "unavailable"
-    assert result.synthesis.stats.flip_flops == 0
-    assert result.synthesis.stats.gates == 0
-    # while the RTL structural counts are real and separate
+
+    # The RTL structural counts do not depend on any external tool.
     assert result.rtl_stats.flip_flops == 4
     assert result.rtl_stats.gates >= 1
+
+    if result.synthesis.status == "ok":
+        # A successful synthesis must describe the same design, not zeros.
+        assert result.synthesis.stats.flip_flops == result.rtl_stats.flip_flops
+        assert result.synthesis.stats.modules >= 1
+        assert result.synthesis.stats.gates + result.synthesis.stats.multiplexers >= 1
+    else:
+        assert result.synthesis.status in {"unavailable", "error"}
+        assert result.synthesis.stats.flip_flops == 0
+        assert result.synthesis.stats.gates == 0
+        # and the reason must be stated, never silently blank
+        assert (result.synthesis.message or "").strip()
 
 
 def test_widths_from_parameters():

@@ -40,6 +40,10 @@ sintetizador seria fora de isolamento. Então ele fica desligado.
 - dupla condição para executar: binário presente **e**
   `RTLV_ALLOW_UNSANDBOXED_SYNTHESIS=1`.
 
+Nota sobre toolbox (Endless OS): o container compartilha a rede do host e monta
+`$HOME` com escrita, então ele resolve instalação de pacote, **não** isolamento.
+Habilitar a síntese ali só é aceitável para RTL próprio, em máquina local.
+
 ### API
 
 - CORS restritivo, sem credenciais;

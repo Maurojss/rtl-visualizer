@@ -1,7 +1,12 @@
-fastapi==0.115.6
-uvicorn[standard]==0.34.0
-pydantic==2.10.4
-python-multipart==0.0.20
-httpx==0.28.1
-pytest==8.3.4
-pytest-cov==6.0.0
+# Compatible ranges, not hard pins: the same file must install on Python 3.11
+# (host) and on newer interpreters (e.g. a Debian toolbox with Python 3.14),
+# where the pinned pydantic-core build does not exist yet.
+# For a byte-reproducible environment, freeze after install:
+#   pip freeze > requirements.lock.txt
+fastapi>=0.115,<1
+uvicorn[standard]>=0.34,<1
+pydantic>=2.10,<3
+python-multipart>=0.0.20,<1
+httpx>=0.28,<1
+pytest>=8.3,<10
+pytest-cov>=6,<8
