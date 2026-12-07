@@ -6,8 +6,8 @@ Data da verificação: 2026-12-07. Máquina: Linux, Python 3.11.2, Node 26.13.1.
 
 | Verificação | Comando | Resultado |
 |---|---|---|
-| Testes backend (host, sem Yosys) | `cd backend && .venv/bin/python -m pytest -q` | **55 passed** |
-| Testes backend (toolbox, com Yosys) | `toolbox run ... .venv-tb/bin/python -m pytest -q` | **55 passed** |
+| Testes backend (host, sandbox podman) | `cd backend && .venv/bin/python -m pytest -q` | **73 passed** |
+| Testes backend (toolbox, Yosys 0.66) | `toolbox run ... .venv-tb/bin/python -m pytest -q` | **72 passed, 1 skipped** (sem podman dentro do container) |
 | Tipos frontend | `cd frontend && npm run typecheck` | sem erros |
 | Testes frontend | `cd frontend && npm run test` | **8 passed** |
 | Build produção | `cd frontend && npx vite build` | `dist/` gerado, 384 kB JS |
@@ -15,6 +15,8 @@ Data da verificação: 2026-12-07. Máquina: Linux, Python 3.11.2, Node 26.13.1.
 | Análise via HTTP | `curl -F files=@examples/counter/counter.sv /api/analyze` | `200`, `count` 4b `DFFR` |
 | Proxy Vite | `curl :5173/api/health` | `200` |
 | Síntese real (toolbox) | `RTLV_ALLOW_UNSANDBOXED_SYNTHESIS=1` + Yosys 0.66 | `status=ok`, FF RTL = FF Yosys nos 4 exemplos |
+| Síntese em sandbox | `podman run` com `--network none` | `status=ok`, `sandboxed=true`, FF RTL = FF Yosys |
+| Frontend independente | `pyslang` 12.2 | 6 exemplos válidos aceitos; 2 inválidos rejeitados com linha |
 
 ## Estado por funcionalidade
 
@@ -29,15 +31,16 @@ Data da verificação: 2026-12-07. Máquina: Linux, Python 3.11.2, Node 26.13.1.
 | Esquemático React Flow | pronto | `npm run build` + `layout.test.ts` |
 | Register Explorer | pronto | UI + clique → seleção |
 | Relatório RTL × síntese | pronto | `test_structural_and_synthesis_stats_are_separate` |
-| Síntese real | pronto em toolbox | Yosys 0.66; FF RTL = FF síntese em counter/hierarchical/register_enable/fsm |
+| Síntese real | pronto | Yosys 0.66 (toolbox) e 0.23 (sandbox podman); FF RTL = FF síntese |
+| Verificação por frontend independente | pronto | `pyslang` 12.2; `tests/test_slang_crosscheck.py` |
 | Netlist → IR (`kind="instance"`) | não iniciado | síntese já produz o JSON, falta consumir |
-| Sandbox de execução | não executado | `docker` ausente; `podman` presente |
+| Sandbox de execução | validado | podman rootless, rede desligada, rootfs read-only |
 | Simulação/timing | não iniciado | — |
 | Mapeamento tecnológico | não iniciado | — |
 
 ## O que a UI diz ao usuário
 
-- selo `yosys: ausente` no dashboard;
+- selos `yosys`, `slang` e `síntese: ok · sandbox` no dashboard/workspace;
 - selo `síntese: unavailable` no workspace;
 - painel de relatório com o motivo textual, não um número falso;
 - diagnósticos com arquivo e linha.
@@ -45,9 +48,9 @@ Data da verificação: 2026-12-07. Máquina: Linux, Python 3.11.2, Node 26.13.1.
 ## Riscos abertos
 
 1. Parser sem fuzz contínuo (DoS por entrada patológica é limitado, não provado).
-2. Isolamento real de execução não executado: a toolbox compartilha rede e
-   `$HOME`, então a síntese segue atrás de flag explícita.
-3. Docker/compose não executados aqui (`podman` existe e pode ser usado no lugar).
+2. Imagem de sandbox ainda é tag local (`0.1`), sem digest fixado nem rebuild
+   em CI.
+3. Compose de produção não executado; o fluxo validado é podman local.
 4. Sem autenticação — adequado a uso local, não a exposição pública.
 5. Duas versões de Python em uso (3.11 no host, 3.14 na toolbox); a suíte passa
    nas duas, mas não há lock único.

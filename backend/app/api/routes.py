@@ -8,6 +8,7 @@ from pathlib import Path
 
 from fastapi import APIRouter, File, Form, HTTPException, Request, UploadFile
 
+from ..analyzers import slang_frontend
 from ..analyzers.engine import AnalysisLimitError, analyze_sources
 from ..core.config import settings
 from ..security.ratelimit import limiter
@@ -57,7 +58,7 @@ async def health() -> dict:
             "max_modules": settings.max_modules,
             "max_source_lines": settings.max_source_lines,
         },
-        "tools": {"yosys": yosys.probe()},
+        "tools": {"yosys": yosys.probe(), "slang": slang_frontend.probe()},
     }
 
 

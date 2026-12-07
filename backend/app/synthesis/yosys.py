@@ -23,6 +23,7 @@ from pathlib import Path
 
 from ..core.config import settings
 from ..models.ir import SynthesisReport, SynthesisStats
+from . import sandbox
 
 YOSYS_TIMEOUT = 30
 
@@ -49,6 +50,11 @@ def run_yosys(top_module: str, files: list[tuple[str, str]]) -> SynthesisReport:
 
     Returns a report with ``status='error'`` on any failure; never raises.
     """
+    # Preferred path: an isolated container. It needs no policy flag because the
+    # untrusted RTL never reaches the host filesystem or network.
+    if sandbox.available():
+        return _run_sandboxed(top_module, files)
+
     binary = _binary()
     if binary is None:
         return unavailable(
@@ -137,6 +143,42 @@ def run_yosys(top_module: str, files: list[tuple[str, str]]) -> SynthesisReport:
         )
 
 
+def _run_sandboxed(top_module: str, files: list[tuple[str, str]]) -> SynthesisReport:
+    """Run Yosys inside the podman sandbox and parse the netlist it wrote."""
+    run = sandbox.run_yosys(top_module, files)
+    if run.netlist is None:
+        return SynthesisReport(
+            tool="yosys",
+            available=True,
+            status="error",
+            sandboxed=True,
+            message=(run.error or run.output or "sandboxed yosys produced no netlist")[:2000],
+        )
+    try:
+        stats = _stats_from_netlist(run.netlist, top_module)
+    except (ValueError, KeyError, TypeError) as exc:
+        return SynthesisReport(
+            tool="yosys",
+            available=True,
+            status="error",
+            sandboxed=True,
+            message=f"could not read the netlist written in the sandbox: {exc}",
+        )
+    return SynthesisReport(
+        tool="yosys",
+        version=run.creator,
+        available=True,
+        status="ok",
+        sandboxed=True,
+        message=(
+            "synthesis ran isolated (podman, --network none, read-only rootfs): "
+            f"{stats.flip_flops} FF bit(s), {stats.gates} gate cell(s), "
+            f"{stats.modules} module(s)"
+        ),
+        stats=stats,
+    )
+
+
 def _parse_version(binary: str) -> str | None:
     try:
         out = subprocess.run(
@@ -213,9 +255,11 @@ def _stats_from_netlist(netlist: dict, top_module: str) -> SynthesisStats:
 
 def probe() -> dict:
     binary = _binary()
+    box = sandbox.probe()
     return {
         "tool": "yosys",
-        "available": binary is not None,
+        "available": binary is not None or box["ready"],
         "path": binary,
         "version": _parse_version(binary) if binary else None,
+        "sandbox": box,
     }

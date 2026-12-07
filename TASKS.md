@@ -4,9 +4,8 @@ Formato: `[P]` prioridade (1 maior), `[área]`. Tarefa só fecha com evidência.
 
 ## Aberto — alta prioridade
 
-- [ ] `[P1][segurança]` Construir e executar a imagem de sandbox (`docker/`) com
-      `--network none`, non-root, read-only, e rodar `counter.sv` nela. A toolbox
-      não serve: compartilha rede e `$HOME`.
+- [ ] `[P1][segurança]` Fixar a imagem `rtlv-yosys` por digest e reconstruí-la em
+      CI (hoje é tag local `0.1`, Yosys 0.23 do Debian 12).
 - [ ] `[P1][netlist]` Converter o `netlist.json` do Yosys em IR
       (`provenance="synthesis"`) e exibir a netlist no canvas. Evidência: teste
       comparando células `$adff`/`$add` com a contagem de `synthesis.stats`.
@@ -56,6 +55,7 @@ Formato: `[P]` prioridade (1 maior), `[área]`. Tarefa só fecha com evidência.
 
 ## Bloqueado
 
-- Isolamento real de execução: `docker` não instalado (há `podman` 4.3.1; a
-  composição ainda não foi portada nem executada).
-- Docker/compose: arquivos escritos, não executados.
+- Compose de produção: arquivos escritos, não executados (o sandbox via podman
+  foi validado; o compose não).
+- `slang`/`surelog` como binário: exigem compilação C++ e a máquina tem 3 GB de
+  RAM. `pyslang` cobre a verificação independente.

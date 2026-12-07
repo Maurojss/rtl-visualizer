@@ -18,7 +18,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field, model_validator
 
-IR_VERSION = "1.0.0"
+IR_VERSION = "1.1.0"
 
 
 # --------------------------------------------------------------------------- #
@@ -238,7 +238,22 @@ class SynthesisReport(BaseModel):
     available: bool = False
     status: Literal["ok", "unavailable", "error"] = "unavailable"
     message: str | None = None
+    sandboxed: bool = Field(
+        default=False,
+        description="True when the tool ran inside an isolated container.",
+    )
     stats: SynthesisStats = Field(default_factory=SynthesisStats)
+
+
+class IndependentCheck(BaseModel):
+    """Result of parsing the same sources with a second, independent frontend."""
+
+    tool: str = "slang"
+    version: str | None = None
+    available: bool = False
+    status: Literal["ok", "unavailable", "error"] = "unavailable"
+    message: str | None = None
+    diagnostics: list[Diagnostic] = Field(default_factory=list)
 
 
 class ProjectMeta(BaseModel):
@@ -260,4 +275,8 @@ class AnalysisResult(BaseModel):
     synthesis: SynthesisReport | None = Field(
         default=None,
         description="Only populated by a real synthesis tool run.",
+    )
+    independent_check: IndependentCheck | None = Field(
+        default=None,
+        description="Second opinion from an independent frontend (slang), if installed.",
     )

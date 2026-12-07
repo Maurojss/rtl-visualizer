@@ -32,13 +32,18 @@ sintetizador seria fora de isolamento. Então ele fica desligado.
 
 ### Processo externo (`app/synthesis/yosys.py`)
 
-- `subprocess.run([...], shell=False)` com lista de argumentos;
-- diretório temporário privado (`tempfile.TemporaryDirectory`);
-- nomes de arquivo internos gerados (`src0.sv`), nunca o nome do usuário;
-- `env` mínimo (`PATH` fixo) — sem herdar segredos do processo;
-- timeout de 30 s;
-- dupla condição para executar: binário presente **e**
-  `RTLV_ALLOW_UNSANDBOXED_SYNTHESIS=1`.
+- caminho preferido: `app/synthesis/sandbox.py` executa o Yosys em container
+  (`--network none`, `--read-only`, `--cap-drop ALL`, `no-new-privileges`,
+  `--pids-limit 64`, `--memory 512m`, fontes `ro`, só `out/` gravável,
+  usuário 10001, timeout de 60 s). RTL hostil nunca toca o host;
+- fallback local, quando a imagem não existe:
+  - `subprocess.run([...], shell=False)` com lista de argumentos;
+  - diretório temporário privado (`tempfile.TemporaryDirectory`);
+  - nomes de arquivo internos gerados (`src0.sv`), nunca o nome do usuário;
+  - `env` mínimo (`PATH` fixo) — sem herdar segredos do processo;
+  - timeout de 30 s;
+  - dupla condição para executar: binário presente **e**
+    `RTLV_ALLOW_UNSANDBOXED_SYNTHESIS=1`.
 
 Nota sobre toolbox (Endless OS): o container compartilha a rede do host e monta
 `$HOME` com escrita, então ele resolve instalação de pacote, **não** isolamento.
@@ -63,10 +68,11 @@ recursão do parser é finita; `RecursionError` vira diagnóstico `SV1009`.
 | Risco | Estado | Mitigação planejada |
 |---|---|---|
 | DoS por entrada patológica (parser quadrático) | parcial — limites de tamanho/aninhamento | fuzz contínuo e orçamento de tokens |
-| Execução de EDA sem sandbox | mitigado por política (desligado) | imagem com container sem rede, non-root, caps drop |
+| Execução de EDA sem sandbox | **resolvido no host**: podman com rede desligada, rootfs read-only, sem caps | validar a imagem em CI e fixar o digest |
 | Ausência de autenticação | aceitável em uso local | token de sessão para deploy multiusuário |
 | Rate limit em memória | por processo | Redis/limiter de borda |
 | Dependências vulneráveis | não auditado nesta sessão | `pip-audit`, `npm audit`, SBOM em CI |
+| Imagem de sandbox desatualizada | Yosys 0.23 do Debian 12 | rebuild periódico e digest fixado |
 | Armazenamento de projeto | não existe | persistência com escopo por usuário |
 
 Nenhum desses riscos é mascarado na interface: o relatório declara o que não rodou.

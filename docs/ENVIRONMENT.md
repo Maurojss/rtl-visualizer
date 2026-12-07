@@ -91,6 +91,52 @@ Resultado medido nesta máquina (2026-12-07):
 | register_enable | ok | 8 | 8 |
 | fsm | ok | 2 | 2 |
 
+## Verificação independente (pyslang)
+
+```bash
+cd backend && .venv/bin/pip install -r requirements-optional.txt
+```
+
+`pyslang` 12.2.0 é wheel abi3: instala em 3.11 e em 3.14 sem compilar C++. Com
+ele, cada análise traz `independent_check` (slang) e a UI mostra o selo
+`slang: ok`. Sem ele, o campo volta `unavailable` e nada mais muda.
+
+## Sandbox de síntese (podman)
+
+O host não tem `docker`, mas tem `podman` 4.3.1 rootless. Isso permitiu fechar a
+lacuna de isolamento: o Yosys roda num container descartável, não no processo da
+API.
+
+```bash
+podman build -t rtlv-yosys:0.1 -f docker/Dockerfile.sandbox docker/
+```
+
+Imagem: Debian 12 + `yosys` 0.23, usuário 10001, 395 MB. Cada análise sobe e
+derruba o container; nada é reaproveitado entre requisições.
+
+O adaptador usa esta ordem:
+
+1. sandbox disponível (`podman` + imagem) → roda isolado, **sem** precisar de
+   flag de política;
+2. senão, `yosys` local + `RTLV_ALLOW_UNSANDBOXED_SYNTHESIS=1` → processo local;
+3. senão, `yosys` local sem a flag → `unavailable` com motivo de política;
+4. senão → `unavailable` com "não instalado".
+
+Restrições aplicadas ao container: `--network none`, `--read-only`,
+`--cap-drop ALL`, `no-new-privileges`, `--pids-limit 64`, `--memory 512m`,
+fontes montadas `ro`, apenas `out/` gravável, timeout de 60 s.
+
+Verificação medida:
+
+| Exemplo | status | sandboxed | FF RTL | FF Yosys |
+|---|---|---|---|---|
+| counter | ok | true | 4 | 4 |
+| hierarchical | ok | true | 8 | 8 |
+| register_enable | ok | true | 8 | 8 |
+| fsm | ok | true | 2 | 2 |
+
+Sem a imagem, nada quebra: o relatório volta a `unavailable` com o motivo.
+
 ## Limitações da toolbox
 
 - Python 3.14 é mais novo que o alvo do projeto (3.11); a suíte passa, mas

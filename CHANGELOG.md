@@ -2,6 +2,41 @@
 
 Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), semver.
 
+## [0.2.0] — 2026-12-07
+
+### Adicionado
+
+- **Sandbox de síntese com podman.** `app/synthesis/sandbox.py` executa o Yosys
+  em container descartável: `--network none`, `--read-only`, `--cap-drop ALL`,
+  `no-new-privileges`, `--pids-limit 64`, `--memory 512m`, fontes `ro`, apenas
+  `out/` gravável, usuário 10001, timeout de 60 s. Imagem em
+  `docker/Dockerfile.sandbox` (Debian 12 + Yosys 0.23). O adaptador prefere o
+  sandbox e só cai no processo local com flag explícita.
+- **Segunda opinião de frontend (slang via `pyslang`).**
+  `app/analyzers/slang_frontend.py` parseia os mesmos arquivos e devolve
+  diagnósticos posicionais com código `SV1100`/`SV1101`. Não alimenta o IR:
+  serve para detectar falso negativo nosso e documentar o que é SV legal mas
+  fora do subset.
+- Campo `AnalysisResult.independent_check` e `SynthesisReport.sandboxed`.
+- `GET /api/health` reporta `slang` e o estado do sandbox.
+- `tests/test_slang_crosscheck.py` compara nomes de módulos, larguras das portas
+  do topo e diagnósticos com o slang nos 6 exemplos válidos.
+- UI: selos `slang: ok` e `síntese: ok · sandbox`; aba Relatório mostra a
+  verificação independente.
+
+### Alterado
+
+- IR sobe para **1.1.0** (adição de campos opcionais, sem quebra).
+- `docs/ENVIRONMENT.md` descreve a imagem, a ordem de escolha e as restrições.
+
+### Validado
+
+- Sandbox: `counter` 4 FF, `hierarchical` 8, `register_enable` 8, `fsm` 2 —
+  idêntico a `rtl_stats`, com `sandboxed=true`.
+- slang aceita os 6 exemplos válidos e rejeita `invalid_syntax` e
+  `missing_module` com arquivo e linha.
+- 73 testes de backend no host e na toolbox.
+
 ## [0.1.1] — 2026-12-07
 
 ### Corrigido

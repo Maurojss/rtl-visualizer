@@ -1,0 +1,7 @@
+# Optional tools that unlock extra verification. Not required to run the app.
+#
+#   pip install -r requirements-optional.txt
+#
+# pyslang ships the slang SystemVerilog frontend as a wheel (abi3), so it works
+# on Python 3.11 and newer without compiling C++.
+pyslang==12.2.0

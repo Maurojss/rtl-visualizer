@@ -30,3 +30,6 @@ dist/
 *.ir.json
 *.png
 !docs/**/*.png
+
+# venvs alternativos (toolbox)
+.venv*/

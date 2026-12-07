@@ -20,8 +20,8 @@ Premissa: o usuário pode ser hostil; o RTL é sempre não confiável.
 | 11 | Denial of service | Zip bomb / compressão | Baixa | Alto | sem descompressão | fora de escopo |
 | 12 | Denial of service | Parser quadrático com entrada patológica | Média | Médio | 20 000 linhas, 200 módulos, timeout 20 s | parcial |
 | 13 | Denial of service | Requisições repetidas | Alta | Médio | 20/60 s por cliente | parcial (por processo) |
-| 14 | Elevation of privilege | Execução de binário EDA sem isolamento | Média | Crítico | síntese desligada por política; container não é pré-requisito para funcionar | mitigado por política |
-| 15 | Elevation of privilege | Container com privilégio / socket Docker | Baixa | Crítico | compose proposto sem caps, non-root, sem socket, read-only | proposto, não executado |
+| 14 | Elevation of privilege | Execução de binário EDA sem isolamento | Média | Crítico | Yosys roda em container podman: rede desligada, rootfs read-only, sem caps, não-root, limites de pid/memória | coberto quando a imagem existe; fallback local exige flag |
+| 15 | Elevation of privilege | Container com privilégio / socket Docker | Baixa | Crítico | sandbox podman sem socket, sem caps, non-root, read-only; compose ainda não executado | sandbox validado; compose não |
 | 16 | Tampering | Dependência comprometida (npm/pip) | Média | Alto | versões fixadas; auditoria pendente | parcial |
 | 17 | Information disclosure | Segredo em log | Baixa | Médio | nenhum segredo é lido; logs não incluem conteúdo de arquivo | coberto |
 
@@ -30,11 +30,12 @@ Premissa: o usuário pode ser hostil; o RTL é sempre não confiável.
 ```text
 [ navegador ] --HTTP--> [ FastAPI ] --in-process--> [ lexer/parser/elaborador ]
                               │
-                              └── (bloqueado) --> [ yosys ]  (sem sandbox)
+                              └── podman --> [ container: yosys ]
+                                              network none · read-only · no caps
 ```
 
 Fronteira 1: navegador → API (CORS, limites, validação).
-Fronteira 2: API → processo externo (hoje fechada por política).
+Fronteira 2: API → container de síntese (rede desligada, filesystem read-only).
 Fronteira 3: API → sistema de arquivos (não há escrita de upload).
 
 ## Cenários priorizados
@@ -49,6 +50,6 @@ Fronteira 3: API → sistema de arquivos (não há escrita de upload).
 ## Fora de escopo declarado
 
 - multiusuário com autenticação;
-- isolamento por container em produção (arquivos existem, execução não foi
-  validada aqui);
+- isolamento em produção via compose (o sandbox podman foi validado no host;
+  o compose ainda não foi executado);
 - persistência de projetos.

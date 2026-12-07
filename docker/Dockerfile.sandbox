@@ -1,0 +1,23 @@
+# Sandbox image for synthesis: only Yosys, no shell tools needed by the caller,
+# no network at runtime, non-root user.
+#
+# Build:
+#   podman build -t rtlv-yosys:0.1 -f docker/Dockerfile.sandbox docker/
+# Run (the adapter does this):
+#   podman run --rm --network none --read-only --cap-drop ALL \
+#     --security-opt no-new-privileges --pids-limit 64 --memory 512m \
+#     -v <work>/src:/work/src:ro -v <work>/out:/work/out:rw \
+#     rtlv-yosys:0.1 yosys -q -s /work/src/run.ys
+FROM debian:12-slim
+
+ENV DEBIAN_FRONTEND=noninteractive
+
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends yosys \
+ && rm -rf /var/lib/apt/lists/* /var/cache/apt
+
+RUN useradd --uid 10001 --create-home --shell /usr/sbin/nologin runner
+
+USER 10001:10001
+WORKDIR /work
+ENTRYPOINT ["yosys"]

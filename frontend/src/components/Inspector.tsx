@@ -353,6 +353,7 @@ function Stats() {
         <div className="space-y-1 rounded border border-cyan-700/40 bg-cyan-500/5 px-3 py-2 font-mono text-[11px] text-cyan-100">
           <div>
             {syn.tool} {syn.version ?? ''}
+            {syn.sandboxed ? ' · isolado (podman)' : ' · processo local'}
           </div>
           <div>
             FFs: {syn.stats.flip_flops} · latches: {syn.stats.latches} · portas:{' '}
@@ -366,6 +367,39 @@ function Stats() {
             {syn.tool} · {syn.status}
           </div>
           {syn.message}
+        </div>
+      )}
+
+      <h3 className="mb-2 mt-4 font-mono text-[10px] uppercase tracking-wider text-slate-500">
+        Frontend independente
+      </h3>
+      {!result.independent_check?.available ? (
+        <div className="rounded border border-slate-800 bg-slate-950/70 px-3 py-2 text-[11px] text-slate-400">
+          slang (pyslang) não instalado — nenhuma verificação independente foi
+          feita. O IR continua sendo o do elaborador interno.
+        </div>
+      ) : (
+        <div
+          className={`rounded border px-3 py-2 text-[11px] ${
+            result.independent_check.status === 'ok'
+              ? 'border-cyan-700/40 bg-cyan-500/5 text-cyan-100'
+              : 'border-rose-600/40 bg-rose-500/5 text-rose-100'
+          }`}
+        >
+          <div className="font-mono text-[10px]">
+            {result.independent_check.tool} {result.independent_check.version ?? ''} ·{' '}
+            {result.independent_check.status}
+          </div>
+          <div className="mt-0.5 opacity-80">{result.independent_check.message}</div>
+          {result.independent_check.diagnostics.length > 0 && (
+            <ul className="mt-2 space-y-0.5 font-mono text-[10px]">
+              {result.independent_check.diagnostics.slice(0, 6).map((d, i) => (
+                <li key={`${d.code}-${i}`}>
+                  {d.file}:{d.line ?? '?'} — {d.message}
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
       )}
 

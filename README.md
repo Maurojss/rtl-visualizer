@@ -23,7 +23,11 @@ Faz:
 - constrói o grafo estrutural (somadores, comparadores, muxes, portas, constantes)
   com conexões pin-a-pin e rastreabilidade até a linha do código;
 - renderiza tudo em React Flow, com inspeção, tabela de registradores, código-fonte
-  e relatório de estatísticas.
+  e relatório de estatísticas;
+- quando o `pyslang` está instalado, roda um **segundo parser independente** sobre
+  os mesmos arquivos e mostra onde ele discorda;
+- quando a imagem de sandbox existe, roda o Yosys **dentro de um container**
+  (`--network none`, rootfs read-only, sem capabilities) e reporta a netlist real.
 
 Não faz (ainda), e o produto diz isso na interface:
 
@@ -57,6 +61,7 @@ Terminal 1 — backend:
 cd backend
 python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt
+.venv/bin/pip install -r requirements-optional.txt   # pyslang (opcional)
 .venv/bin/uvicorn app.main:app --reload --port 8000
 ```
 
@@ -106,8 +111,9 @@ cd frontend && npm run test
 cd frontend && npm run typecheck && npm run build
 ```
 
-Estado atual: **55 testes de backend** (nos dois ambientes: host sem Yosys e
-toolbox com Yosys 0.66) e **8 testes de frontend** passando.
+Estado atual: **73 testes de backend** no host (sandbox podman) — na toolbox,
+72 passam e o teste de sandbox é pulado, porque não há podman dentro do
+container — e **8 testes de frontend** passando.
 
 ---
 
@@ -150,7 +156,7 @@ rtl-visualizer/
 | [docs/DATA_MODEL.md](docs/DATA_MODEL.md) | contrato do IR v1.0.0 |
 | [docs/API.md](docs/API.md) | endpoints, erros, exemplos |
 | [docs/SECURITY.md](docs/SECURITY.md) | modelo de ameaça e controles |
-| [docs/ENVIRONMENT.md](docs/ENVIRONMENT.md) | host Endless OS × toolbox, dependências, síntese |
+| [docs/ENVIRONMENT.md](docs/ENVIRONMENT.md) | host Endless OS × toolbox, dependências, sandbox |
 | [docs/SUPPORTED_FEATURES.md](docs/SUPPORTED_FEATURES.md) | subconjunto aceito |
 | [ROADMAP.md](ROADMAP.md) | fases e marcos |
 | [TASKS.md](TASKS.md) | trabalho aberto |

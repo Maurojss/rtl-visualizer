@@ -25,6 +25,7 @@ export default function Workspace() {
   const errors = result.diagnostics.filter((d) => d.severity === 'error').length
   const warnings = result.diagnostics.filter((d) => d.severity === 'warning').length
   const syn = result.synthesis
+  const check = result.independent_check
 
   return (
     <div className="flex h-screen flex-col overflow-hidden bg-[#070c18]">
@@ -83,7 +84,20 @@ export default function Workspace() {
             title={syn?.message ?? undefined}
           >
             síntese: {syn?.status ?? 'n/d'}
+            {syn?.status === 'ok' && syn.sandboxed ? ' · sandbox' : ''}
           </span>
+          {check?.available && (
+            <span
+              className={`rounded border px-2 py-0.5 ${
+                check.status === 'ok'
+                  ? 'border-cyan-500/40 text-cyan-300'
+                  : 'border-rose-500/50 bg-rose-500/10 text-rose-200'
+              }`}
+              title={check.message ?? undefined}
+            >
+              {check.tool}: {check.status}
+            </span>
+          )}
           <button
             onClick={() => exportJson(result, result.project.name)}
             className="rounded border border-slate-700 px-2 py-1 text-slate-300 hover:border-cyan-500/50"

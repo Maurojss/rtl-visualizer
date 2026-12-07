@@ -8,6 +8,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.main import app
+from app.models.ir import IR_VERSION
 
 client = TestClient(app)
 EXAMPLES = Path(__file__).resolve().parents[2] / "examples"
@@ -25,6 +26,9 @@ def test_health_reports_limits_and_tool_availability():
     assert body["limits"]["max_files"] >= 1
     assert "yosys" in body["tools"]
     assert isinstance(body["tools"]["yosys"]["available"], bool)
+    assert "slang" in body["tools"]
+    assert isinstance(body["tools"]["slang"]["available"], bool)
+    assert "sandbox" in body["tools"]["yosys"]
 
 
 def test_examples_are_listed_and_served():
@@ -51,7 +55,7 @@ def test_analyze_counter_end_to_end():
     body = r.json()
     assert body["project"]["top_module"] == "counter"
     assert body["project"]["name"] == "counter-demo"
-    assert body["ir_version"] == "1.0.0"
+    assert body["ir_version"] == IR_VERSION
 
     (module,) = body["modules"]
     (reg,) = module["registers"]

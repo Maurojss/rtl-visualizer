@@ -1,8 +1,8 @@
 # Referência de deployment isolado.
 #
-# ATENÇÃO: estes arquivos NÃO foram executados no ambiente onde o projeto foi
-# desenvolvido (docker não está instalado). Eles codificam o endurecimento
-# pretendido e devem ser validados antes de qualquer uso real.
+# ATENÇÃO: este compose NÃO foi executado no ambiente onde o projeto foi
+# desenvolvido (docker não está instalado). O caminho de síntese isolada que foi
+# validado de fato é o podman local: docker/Dockerfile.sandbox + scripts/sandbox-check.sh.
 
 services:
   backend:

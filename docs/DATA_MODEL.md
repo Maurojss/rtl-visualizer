@@ -1,4 +1,4 @@
-# Modelo de dados — IR v1.0.0
+# Modelo de dados — IR v1.1.0
 
 Contrato entre análise, API e interface. Implementado em
 `backend/app/models/ir.py`. Versão reportada em `AnalysisResult.ir_version`.
@@ -7,7 +7,7 @@ Contrato entre análise, API e interface. Implementado em
 
 ```json
 {
-  "ir_version": "1.0.0",
+  "ir_version": "1.1.0",
   "project": { "name": "counter", "top_module": "counter", "files": ["counter.sv"] },
   "modules": [ ... ],
   "diagnostics": [ ... ],

@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import pytest
 
+from app.synthesis import sandbox
 from app.synthesis.yosys import _cell_width, _stats_from_netlist
 
 
@@ -79,3 +80,27 @@ def test_empty_netlist_is_an_error():
 def test_width_falls_back_to_parameter_then_to_one():
     assert _cell_width({"type": "$x", "connections": {}, "parameters": {"WIDTH": "8"}}) == 8
     assert _cell_width({"type": "$x", "connections": {}, "parameters": {}}) == 1
+
+
+def test_sandbox_probe_never_raises():
+    info = sandbox.probe()
+    assert info["tool"] == "podman"
+    assert isinstance(info["ready"], bool)
+
+
+@pytest.mark.skipif(
+    not sandbox.available(), reason="sandbox image not built on this host"
+)
+def test_sandboxed_yosys_matches_rtl_flip_flop_count():
+    from pathlib import Path
+
+    from app.analyzers.engine import analyze_sources
+
+    folder = Path(__file__).resolve().parents[2] / "examples" / "counter"
+    files = [(p.name, p.read_text()) for p in sorted(folder.glob("*.sv"))]
+    result = analyze_sources(files, "counter", run_synthesis=True)
+
+    assert result.synthesis is not None
+    assert result.synthesis.status == "ok", result.synthesis.message
+    assert result.synthesis.sandboxed is True
+    assert result.synthesis.stats.flip_flops == result.rtl_stats.flip_flops == 4

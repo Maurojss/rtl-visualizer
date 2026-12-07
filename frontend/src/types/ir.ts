@@ -120,7 +120,17 @@ export interface SynthesisReport {
   available: boolean
   status: 'ok' | 'unavailable' | 'error'
   message?: string | null
+  sandboxed?: boolean
   stats: Stats
+}
+
+export interface IndependentCheck {
+  tool: string
+  version?: string | null
+  available: boolean
+  status: 'ok' | 'unavailable' | 'error'
+  message?: string | null
+  diagnostics: Diagnostic[]
 }
 
 export interface AnalysisResult {
@@ -135,6 +145,7 @@ export interface AnalysisResult {
   diagnostics: Diagnostic[]
   rtl_stats: Stats
   synthesis?: SynthesisReport | null
+  independent_check?: IndependentCheck | null
 }
 
 export interface HealthInfo {
@@ -142,7 +153,10 @@ export interface HealthInfo {
   service: string
   version: string
   limits: Record<string, number>
-  tools: { yosys: { available: boolean; path?: string | null; version?: string | null } }
+  tools: {
+    yosys: { available: boolean; path?: string | null; version?: string | null }
+    slang?: { available: boolean; version?: string | null }
+  }
 }
 
 export interface ExampleInfo {

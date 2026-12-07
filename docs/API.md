@@ -20,7 +20,15 @@ curl -s http://127.0.0.1:8000/api/health
     "max_modules": 200,
     "max_source_lines": 20000
   },
-  "tools": { "yosys": { "tool": "yosys", "available": false, "path": null, "version": null } }
+  "tools": {
+    "yosys": {
+      "tool": "yosys", "available": true, "path": null, "version": null,
+      "sandbox": { "tool": "podman", "available": true,
+                    "image": "rtlv-yosys:0.1", "image_present": true,
+                    "ready": true }
+    },
+    "slang": { "tool": "slang", "available": true, "version": "12.2.0" }
+  }
 }
 ```
 
@@ -60,7 +68,7 @@ Resposta 200 — trecho:
 
 ```json
 {
-  "ir_version": "1.0.0",
+  "ir_version": "1.1.0",
   "project": { "name": "counter-demo", "top_module": "counter", "files": ["counter.sv"] },
   "modules": [{
     "name": "counter",
@@ -74,8 +82,11 @@ Resposta 200 — trecho:
     "connections": [ ... ]
   }],
   "rtl_stats": { "flip_flops": 4, "gates": 1, ... },
-  "synthesis": { "tool": "yosys", "status": "unavailable", "available": false,
-                 "message": "Yosys is not installed on this host, ..." }
+  "synthesis": { "tool": "yosys", "status": "ok", "available": true,
+                 "sandboxed": true, "version": "Yosys 0.23 ...",
+                 "stats": { "flip_flops": 4, "gates": 1, ... } },
+  "independent_check": { "tool": "slang", "version": "12.2.0",
+                          "status": "ok", "diagnostics": [] }
 }
 ```
 

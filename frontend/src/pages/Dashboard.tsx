@@ -71,6 +71,18 @@ export default function Dashboard() {
                 yosys: {health.tools.yosys.available ? 'disponível' : 'ausente'}
               </span>
             )}
+            {health && (
+              <span
+                className={`rounded-full border px-2 py-0.5 ${
+                  health.tools.slang?.available
+                    ? 'border-cyan-500/40 text-cyan-300'
+                    : 'border-slate-600 text-slate-400'
+                }`}
+                title="Segundo parser independente: valida a sintaxe, não alimenta o IR"
+              >
+                slang: {health.tools.slang?.available ? 'disponível' : 'ausente'}
+              </span>
+            )}
           </div>
         </div>
       </header>

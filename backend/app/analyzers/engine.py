@@ -14,6 +14,7 @@ from ..models.ir import (
     SynthesisStats,
 )
 from ..synthesis import yosys
+from . import slang_frontend
 from .elaborate import elaborate_module, module_port_widths
 from .parser import parse_file
 
@@ -120,6 +121,10 @@ def analyze_sources(
     elif run_synthesis:
         synthesis = yosys.unavailable("no top module could be determined")
 
+    # A second, independent frontend: it does not feed the IR, it only reports
+    # whether slang accepts the same sources and where it complains.
+    independent_check = slang_frontend.check_sources(files)
+
     return AnalysisResult(
         project=ProjectMeta(
             name=project_name,
@@ -131,6 +136,7 @@ def analyze_sources(
         diagnostics=diagnostics,
         rtl_stats=stats,
         synthesis=synthesis,
+        independent_check=independent_check,
     )
 
 

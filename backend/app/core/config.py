@@ -41,6 +41,9 @@ class Settings:
     allow_unsandboxed_synthesis: bool = (
         os.getenv("RTLV_ALLOW_UNSANDBOXED_SYNTHESIS", "0") == "1"
     )
+    # Container image used for isolated synthesis. Built from
+    # docker/Dockerfile.sandbox; the adapter never builds it at runtime.
+    sandbox_image: str = os.getenv("RTLV_SANDBOX_IMAGE", "rtlv-yosys:0.1")
     analysis_timeout_seconds: float = float(
         os.getenv("RTLV_ANALYSIS_TIMEOUT", "20")
     )
