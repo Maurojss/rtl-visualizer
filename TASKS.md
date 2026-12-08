@@ -6,7 +6,7 @@ Formato: `[P]` prioridade (1 maior), `[área]`. Tarefa só fecha com evidência.
 
 - [ ] `[P1][segurança]` Fixar a imagem `rtlv-yosys` por digest e reconstruí-la em
       CI (hoje é tag local `0.1`, Yosys 0.23 do Debian 12).
-- [ ] `[P1][netlist]` Converter o `netlist.json` do Yosys em IR
+- [x] `[P1][netlist]` Converter o `netlist.json` do Yosys em IR
       (`provenance="synthesis"`) e exibir a netlist no canvas. Evidência: teste
       comparando células `$adff`/`$add` com a contagem de `synthesis.stats`.
 - [ ] `[P1][parser]` Suporte a `generate for` (desdobramento com limite explícito).

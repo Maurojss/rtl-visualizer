@@ -38,21 +38,27 @@ upload (multipart)
    ├─ analyzers/engine.py     orquestra arquivos, duplicatas, top module,
    │                          estatísticas RTL, limites
    │
-   └─ synthesis/yosys.py      opcional; se ausente ou bloqueado → unavailable
+   ├─ synthesis/yosys.py      opcional; se ausente ou bloqueado → unavailable
+   │                          · prefere o sandbox podman
+   ├─ synthesis/sandbox.py    container descartável (sem rede, rootfs ro)
+   └─ synthesis/netlist.py    netlist.json → IR com provenance="synthesis"
 ```
 
 ## 3. Por que um elaborador próprio
 
-Yosys não está instalado nesta máquina e o ambiente não tem container runtime.
-Depender dele tornaria o produto não executável e, pior, forçaria números
-inventados. A escolha foi implementar o subconjunto que dá para defender com teste:
+O produto precisa funcionar sem EDA instalado. Depender do Yosys tornaria a
+análise estrutural não executável e, pior, forçaria números inventados. Por isso
+a elaboração RTL é própria; o Yosys é uma segunda visão opcional, e só entra
+quando roda de verdade (hoje em container podman). A escolha foi implementar o
+subconjunto que dá para defender com teste:
 
 - parser real (não regex) com diagnóstico posicional;
 - inferência baseada na *forma do bloco*, não no nome da variável;
 - semântica explícita para reset, enable e latch.
 
-O adaptador Yosys existe do lado do servidor, com `subprocess` sem `shell`,
-diretório temporário privado e timeout. Ele só roda se o binário existir **e** se a
+O adaptador Yosys prefere o container podman (rede desligada, rootfs read-only,
+sem caps). Se a imagem não existir, o caminho local usa `subprocess` sem `shell`,
+diretório temporário privado e timeout, e só roda se o binário existir **e** se a
 política permitir síntese sem sandbox (`RTLV_ALLOW_UNSANDBOXED_SYNTHESIS=1`).
 
 ## 4. Regras de inferência

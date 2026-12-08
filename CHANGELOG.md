@@ -2,6 +2,37 @@
 
 Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), semver.
 
+## [0.3.0] — 2026-12-07
+
+### Adicionado
+
+- **Netlist de síntese no canvas.** `app/synthesis/netlist.py` converte o
+  `netlist.json` do Yosys no mesmo IR dos módulos elaborados, com
+  `provenance="synthesis"` em cada componente e registrador. A UI ganhou o
+  seletor **RTL / netlist** e desenha a estrutura real que o sintetizador
+  produziu (somadores, muxes, FFs, instâncias) com as conexões bit a bit.
+- `SynthesisReport.netlist` e `SynthesisReport.netlist_diagnostics`.
+- Diagnósticos explícitos: `SV1200` (módulo não desenhado), `SV1201` (célula
+  genérica), `SV1202` (netlist acima de 3000 células, estatísticas preservadas),
+  `SV1203` (falha defensiva de conversão).
+- Testes de conversão: estrutura, proveniência, largura de FF e recusa de
+  design grande.
+
+### Corrigido
+
+- `_param_int` lia parâmetros do Yosys (`"000...1000"`) como decimal, o que
+  transformava largura 8 em `10**28`. Agora a string de bits é interpretada em
+  base 2; a largura do registrador na netlist bate com a real.
+- Componente de porta de saída não era adicionado à lista antes de receber
+  conexão, o que violaria o validador de integridade do `Module`.
+
+### Validado
+
+- `counter`: netlist com 6 componentes, registrador `count` de 4 bits,
+  `sandboxed=true`, `netlist` só com `provenance="synthesis"`.
+- `hierarchical`: módulo `$paramodlu\...` e `top` com instância `u_alu`.
+- 75 testes de backend no host; 74 + 1 skipped na toolbox.
+
 ## [0.2.0] — 2026-12-07
 
 ### Adicionado

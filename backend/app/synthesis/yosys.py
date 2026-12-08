@@ -22,7 +22,14 @@ import tempfile
 from pathlib import Path
 
 from ..core.config import settings
-from ..models.ir import SynthesisReport, SynthesisStats
+from ..models.ir import (
+    Diagnostic,
+    Module,
+    Severity,
+    SynthesisReport,
+    SynthesisStats,
+)
+from . import netlist as netlist_ir
 from . import sandbox
 
 YOSYS_TIMEOUT = 30
@@ -133,6 +140,7 @@ def run_yosys(top_module: str, files: list[tuple[str, str]]) -> SynthesisReport:
             )
 
         version = _parse_version(binary)
+        modules, netlist_diags = _netlist_modules(netlist)
         return SynthesisReport(
             tool="yosys", version=version, available=True, status="ok",
             message=(
@@ -140,6 +148,8 @@ def run_yosys(top_module: str, files: list[tuple[str, str]]) -> SynthesisReport:
                 f"({stats.modules} module(s), {stats.flip_flops} FF bit(s))"
             ),
             stats=stats,
+            netlist=modules,
+            netlist_diagnostics=netlist_diags,
         )
 
 
@@ -164,6 +174,7 @@ def _run_sandboxed(top_module: str, files: list[tuple[str, str]]) -> SynthesisRe
             sandboxed=True,
             message=f"could not read the netlist written in the sandbox: {exc}",
         )
+    modules, netlist_diags = _netlist_modules(run.netlist)
     return SynthesisReport(
         tool="yosys",
         version=run.creator,
@@ -176,7 +187,26 @@ def _run_sandboxed(top_module: str, files: list[tuple[str, str]]) -> SynthesisRe
             f"{stats.modules} module(s)"
         ),
         stats=stats,
+        netlist=modules,
+        netlist_diagnostics=netlist_diags,
     )
+
+
+def _netlist_modules(netlist: dict) -> tuple[list[Module], list[Diagnostic]]:
+    """Render the synthesized netlist without ever failing the report."""
+    try:
+        return netlist_ir.to_modules(netlist)
+    except Exception as exc:  # pragma: no cover - defensive
+        return [], [
+            Diagnostic(
+                severity=Severity.WARNING,
+                code="SV1203",
+                message=(
+                    f"the synthesized netlist could not be converted to the IR: "
+                    f"{exc}. Statistics above are still valid."
+                ),
+            )
+        ]
 
 
 def _parse_version(binary: str) -> str | None:

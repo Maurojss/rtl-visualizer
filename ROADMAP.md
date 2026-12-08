@@ -45,8 +45,8 @@ Marco: alternar entre banco de 4 bits e quatro flip-flops no `counter`.
 - [x] estado `unavailable` honesto quando o binário falta
 - [x] execução validada com Yosys 0.66 (toolbox): FF RTL = FF síntese
 - [x] estatísticas lidas do `netlist.json`, largura em bits
-- [ ] parser de netlist → IR (`kind="instance"`/células)
-- [ ] comparação RTL × netlist na UI
+- [x] parser de netlist → IR (`kind="instance"`/células)
+- [x] comparação RTL × netlist na UI (seletor RTL / netlist, proveniência marcada)
 - [x] execução em sandbox de container (podman, rede desligada, rootfs read-only)
 - [x] segunda opinião de frontend independente (slang/pyslang)
 

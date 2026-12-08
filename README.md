@@ -27,7 +27,9 @@ Faz:
 - quando o `pyslang` está instalado, roda um **segundo parser independente** sobre
   os mesmos arquivos e mostra onde ele discorda;
 - quando a imagem de sandbox existe, roda o Yosys **dentro de um container**
-  (`--network none`, rootfs read-only, sem capabilities) e reporta a netlist real.
+  (`--network none`, rootfs read-only, sem capabilities) e reporta a netlist real;
+- alterna o canvas entre o **RTL elaborado** e a **netlist sintetizada**, com
+  conexões bit a bit e proveniência marcada, para comparar as duas visões.
 
 Não faz (ainda), e o produto diz isso na interface:
 
@@ -111,8 +113,8 @@ cd frontend && npm run test
 cd frontend && npm run typecheck && npm run build
 ```
 
-Estado atual: **73 testes de backend** no host (sandbox podman) — na toolbox,
-72 passam e o teste de sandbox é pulado, porque não há podman dentro do
+Estado atual: **75 testes de backend** no host (sandbox podman) — na toolbox,
+74 passam e o teste de sandbox é pulado, porque não há podman dentro do
 container — e **8 testes de frontend** passando.
 
 ---

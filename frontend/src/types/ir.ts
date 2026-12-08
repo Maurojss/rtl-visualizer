@@ -122,6 +122,8 @@ export interface SynthesisReport {
   message?: string | null
   sandboxed?: boolean
   stats: Stats
+  netlist?: Module[]
+  netlist_diagnostics?: Diagnostic[]
 }
 
 export interface IndependentCheck {

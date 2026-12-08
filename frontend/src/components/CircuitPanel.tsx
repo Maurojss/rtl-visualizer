@@ -27,6 +27,8 @@ const MINIMAP_COLORS: Record<string, string> = {
 
 function Canvas() {
   const module = useDeskStore(currentModule)
+  const view = useDeskStore((s) => s.view)
+  const netlistCount = useDeskStore((s) => s.result?.synthesis?.netlist?.length ?? 0)
   const selected = useDeskStore((s) => s.selected)
   const expanded = useDeskStore((s) => s.expandedRegisters)
   const select = useDeskStore((s) => s.select)
@@ -52,8 +54,12 @@ function Canvas() {
 
   if (!module) {
     return (
-      <div className="flex flex-1 items-center justify-center text-sm text-slate-500">
-        Nenhum módulo elaborado.
+      <div className="flex flex-1 items-center justify-center px-6 text-center text-sm text-slate-500">
+        {view === 'synthesis'
+          ? netlistCount === 0
+            ? 'Nenhuma netlist de síntese disponível. Rode a análise com Yosys em sandbox.'
+            : 'Este módulo não aparece na netlist.'
+          : 'Nenhum módulo elaborado.'}
       </div>
     )
   }
@@ -108,8 +114,13 @@ function Canvas() {
         />
       </ReactFlow>
 
-      <div className="pointer-events-none absolute bottom-3 left-3 rounded border border-slate-800 bg-slate-950/80 px-2 py-1 font-mono text-[9px] text-slate-500">
-        {graph.nodes.length} nós · {graph.edges.length} arestas · largura base {NODE_WIDTH}px
+      <div className="pointer-events-none absolute bottom-3 left-3 flex gap-2 rounded border border-slate-800 bg-slate-950/80 px-2 py-1 font-mono text-[9px] text-slate-500">
+        <span className={view === 'synthesis' ? 'text-amber-300/90' : 'text-cyan-300/90'}>
+          {view === 'synthesis' ? 'netlist Yosys' : 'RTL elaborado'}
+        </span>
+        <span>
+          {graph.nodes.length} nós · {graph.edges.length} arestas · base {NODE_WIDTH}px
+        </span>
       </div>
     </div>
   )

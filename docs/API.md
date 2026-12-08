@@ -84,11 +84,21 @@ Resposta 200 — trecho:
   "rtl_stats": { "flip_flops": 4, "gates": 1, ... },
   "synthesis": { "tool": "yosys", "status": "ok", "available": true,
                  "sandboxed": true, "version": "Yosys 0.23 ...",
-                 "stats": { "flip_flops": 4, "gates": 1, ... } },
+                 "stats": { "flip_flops": 4, "gates": 1, ... },
+                 "netlist": [ { "name": "counter", "components": [ ... ],
+                                "connections": [ ... ], "registers": [ ... ] } ],
+                 "netlist_diagnostics": [] },
   "independent_check": { "tool": "slang", "version": "12.2.0",
                           "status": "ok", "diagnostics": [] }
 }
 ```
+
+`synthesis.netlist` é a estrutura da netlist que o Yosys escreveu, convertida
+para o mesmo IR dos módulos elaborados. Todos os componentes e conexões trazem
+`provenance="synthesis"`; nada é misturado com `modules`. Se a netlist passar de
+3000 células, o campo volta vazio e `netlist_diagnostics` traz `SV1202` (as
+estatísticas continuam válidas). `SV1200`/`SV1201` indicam módulo/célula que não
+pôde ser desenhado, nunca um palpite.
 
 ### Erros
 

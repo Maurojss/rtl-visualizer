@@ -12,12 +12,19 @@ Contrato entre análise, API e interface. Implementado em
   "modules": [ ... ],
   "diagnostics": [ ... ],
   "rtl_stats": { ... },
-  "synthesis": { ... }
+  "synthesis": { ... },
+  "independent_check": { ... }
 }
 ```
 
 `rtl_stats` e `synthesis.stats` são deliberadamente separados. O primeiro descreve
 a elaboração estrutural; o segundo só é preenchido por um sintetizador real.
+
+`synthesis.netlist` contém módulos no mesmo formato da seção 2, mas com
+`provenance="synthesis"` em componentes e registradores. É uma visão paralela:
+o campo `modules` do envelope continua sendo exclusivamente a elaboração RTL.
+Quando a netlist excede 3000 células, `netlist` fica vazio e
+`netlist_diagnostics` explica o motivo (`SV1202`).
 
 ## 2. Módulo
 
@@ -65,6 +72,11 @@ Invariantes validados na construção:
 
 `ff_type`: `DFF | DFFE | SDFF | DFFR | DFFS | DFFSR | LATCH`.
 `provenance`: `rtl-elaboration | synthesis | technology-mapping`.
+
+Em `synthesis.netlist`, `ff_type` vem da célula real do Yosys (`$dff`, `$adff`,
+`$dffe`, `$sdff`, latch). `clock`, `reset` e `enable` são lidos dos pinos e
+parâmetros da célula (`CLK_POLARITY`, `ARST_POLARITY`, ...); se o pino não
+existir, o campo fica nulo em vez de ser inventado.
 
 ## 4. Componente
 

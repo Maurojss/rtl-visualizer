@@ -104,3 +104,70 @@ def test_sandboxed_yosys_matches_rtl_flip_flop_count():
     assert result.synthesis.status == "ok", result.synthesis.message
     assert result.synthesis.sandboxed is True
     assert result.synthesis.stats.flip_flops == result.rtl_stats.flip_flops == 4
+    assert result.synthesis.netlist, "netlist was not rendered"
+    top = next(m for m in result.synthesis.netlist if m.name == "counter")
+    assert all(c.provenance == "synthesis" for c in top.components)
+    assert any(c.kind == "register" and c.width == 4 for c in top.components)
+
+
+def test_netlist_conversion_preserves_structure_and_provenance():
+    from app.synthesis.netlist import to_modules
+
+    netlist = {
+        "creator": "Yosys test",
+        "modules": {
+            "top": {
+                "ports": {
+                    "clk": {"direction": "input", "bits": [2]},
+                    "q": {"direction": "output", "bits": [4, 5]},
+                },
+                "cells": {
+                    "ff": {
+                        "type": "$dff",
+                        "parameters": {"WIDTH": "00000000000000000000000000000010",
+                                       "CLK_POLARITY": "00000000000000000000000000000001"},
+                        "connections": {"CLK": [2], "D": [6, 7], "Q": [4, 5]},
+                    }
+                },
+                "netnames": {
+                    "clk": {"bits": [2], "hide_name": 0},
+                    "q": {"bits": [4, 5], "hide_name": 0},
+                },
+            }
+        },
+    }
+
+    modules, diags = to_modules(netlist)
+    assert diags == []
+    top = modules[0]
+    kinds = sorted(c.kind for c in top.components)
+    assert kinds == ["input", "output", "register"]
+    assert all(c.provenance == "synthesis" for c in top.components)
+    assert top.registers[0].width == 2
+    assert top.registers[0].clock == "clk"
+    # The Module validator already rejects dangling endpoints; reaching here
+    # means every connection points at a real component and pin.
+    assert {c.net for c in top.connections} <= {"clk", "q", "ff.Q"}
+
+
+def test_netlist_conversion_refuses_oversized_design():
+    from app.synthesis.netlist import MAX_NETLIST_CELLS, to_modules
+
+    cells = {
+        f"c{i}": {"type": "$not", "connections": {"A": [0], "Y": [1]}}
+        for i in range(MAX_NETLIST_CELLS + 1)
+    }
+    netlist = {
+        "modules": {
+            "huge": {
+                "ports": {"a": {"direction": "input", "bits": [0]},
+                          "y": {"direction": "output", "bits": [1]}},
+                "cells": cells,
+                "netnames": {},
+            }
+        }
+    }
+
+    modules, diags = to_modules(netlist)
+    assert modules == []
+    assert diags and diags[0].code == "SV1202"

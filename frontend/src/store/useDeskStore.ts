@@ -1,6 +1,8 @@
 import { create } from 'zustand'
 import type { AnalysisResult, Component, ExampleInfo, HealthInfo, Module } from '../types/ir'
 
+export type CircuitView = 'rtl' | 'synthesis'
+
 export type InspectorTab =
   | 'properties'
   | 'registers'
@@ -20,6 +22,7 @@ interface DeskState {
   health: HealthInfo | null
   files: SourceDoc[]
   moduleName: string | null
+  view: CircuitView
   selected: Component | null
   expandedRegisters: Set<string>
   tab: InspectorTab
@@ -32,6 +35,7 @@ interface DeskState {
   setExamples: (examples: ExampleInfo[]) => void
   setHealth: (health: HealthInfo) => void
   setModule: (name: string) => void
+  setView: (view: CircuitView) => void
   select: (component: Component | null) => void
   toggleExpanded: (id: string) => void
   setTab: (tab: InspectorTab) => void
@@ -46,6 +50,7 @@ export const useDeskStore = create<DeskState>((set) => ({
   health: null,
   files: [],
   moduleName: null,
+  view: 'rtl',
   selected: null,
   expandedRegisters: new Set<string>(),
   tab: 'properties',
@@ -58,6 +63,7 @@ export const useDeskStore = create<DeskState>((set) => ({
       result,
       files,
       moduleName: result.project.top_module ?? result.modules[0]?.name ?? null,
+      view: 'rtl',
       activeFile: files[0]?.name ?? null,
       selected: null,
       expandedRegisters: new Set<string>(),
@@ -72,6 +78,12 @@ export const useDeskStore = create<DeskState>((set) => ({
   setExamples: (examples) => set({ examples }),
   setHealth: (health) => set({ health }),
   setModule: (name) => set({ moduleName: name, selected: null }),
+  setView: (view) =>
+    set((state) => {
+      const list = view === 'synthesis' ? state.result?.synthesis?.netlist ?? [] : state.result?.modules ?? []
+      const keep = list.some((m) => m.name === state.moduleName) ? state.moduleName : list[0]?.name ?? null
+      return { view, moduleName: keep, selected: null }
+    }),
   select: (component) => set({ selected: component, tab: component ? 'properties' : 'properties' }),
   toggleExpanded: (id) =>
     set((state) => {
@@ -86,11 +98,17 @@ export const useDeskStore = create<DeskState>((set) => ({
   setError: (error) => set({ error, loading: false }),
 }))
 
+export function modulesForView(state: DeskState): Module[] {
+  if (!state.result) return []
+  if (state.view === 'synthesis') return state.result.synthesis?.netlist ?? []
+  return state.result.modules
+}
+
 export function currentModule(state: DeskState): Module | null {
-  if (!state.result) return null
+  const list = modulesForView(state)
   return (
-    state.result.modules.find((m) => m.name === state.moduleName) ??
-    state.result.modules[0] ??
+    list.find((m) => m.name === state.moduleName) ??
+    list[0] ??
     null
   )
 }

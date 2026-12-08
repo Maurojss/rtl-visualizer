@@ -1,7 +1,15 @@
-import { useDeskStore, currentModule } from '../store/useDeskStore'
+import { useDeskStore, currentModule, modulesForView } from '../store/useDeskStore'
 import Sidebar from './Sidebar'
 import CircuitPanel from './CircuitPanel'
 import Inspector from './Inspector'
+
+function shortName(name: string): string {
+  if (name.startsWith('$paramod')) {
+    const base = name.split('\\')[1]
+    return base ? `${base}*` : name
+  }
+  return name
+}
 
 function exportJson(result: unknown, name: string) {
   const blob = new Blob([JSON.stringify(result, null, 2)], { type: 'application/json' })
@@ -17,7 +25,10 @@ export default function Workspace() {
   const result = useDeskStore((s) => s.result)
   const module = useDeskStore(currentModule)
   const moduleName = useDeskStore((s) => s.moduleName)
+  const view = useDeskStore((s) => s.view)
+  const modules = useDeskStore(modulesForView)
   const setModule = useDeskStore((s) => s.setModule)
+  const setView = useDeskStore((s) => s.setView)
   const clear = useDeskStore((s) => s.clear)
 
   if (!result) return null
@@ -45,18 +56,40 @@ export default function Workspace() {
           <span className="font-mono text-[11px] text-cyan-300">{result.project.name}</span>
         </div>
 
-        <div className="ml-2 flex items-center gap-1">
-          {result.modules.map((m) => (
+        <div className="ml-2 flex items-center gap-1 rounded border border-slate-800 p-0.5">
+          <button
+            onClick={() => setView('rtl')}
+            className={`rounded px-2 py-0.5 font-mono text-[10px] ${
+              view === 'rtl' ? 'bg-cyan-500/15 text-cyan-200' : 'text-slate-500 hover:text-slate-300'
+            }`}
+          >
+            RTL
+          </button>
+          <button
+            onClick={() => setView('synthesis')}
+            disabled={!result.synthesis?.netlist?.length}
+            title={result.synthesis?.netlist?.length ? 'netlist produzida pelo Yosys' : 'sem netlist'}
+            className={`rounded px-2 py-0.5 font-mono text-[10px] disabled:cursor-not-allowed disabled:opacity-40 ${
+              view === 'synthesis' ? 'bg-amber-500/15 text-amber-200' : 'text-slate-500 hover:text-slate-300'
+            }`}
+          >
+            netlist
+          </button>
+        </div>
+
+        <div className="flex items-center gap-1">
+          {modules.map((m) => (
             <button
               key={m.name}
               onClick={() => setModule(m.name)}
+              title={m.name}
               className={`rounded px-2 py-0.5 font-mono text-[10px] ${
                 m.name === moduleName
                   ? 'bg-cyan-500/15 text-cyan-200'
                   : 'text-slate-500 hover:text-slate-300'
               }`}
             >
-              {m.name}
+              {shortName(m.name)}
             </button>
           ))}
         </div>
@@ -122,9 +155,16 @@ export default function Workspace() {
           {module?.name} · {module?.components.length ?? 0} componentes ·{' '}
           {module?.connections.length ?? 0} conexões
         </span>
-        <span>
-          FF RTL: {result.rtl_stats.flip_flops} · latches: {result.rtl_stats.latches}
-        </span>
+        {view === 'rtl' ? (
+          <span>
+            FF RTL: {result.rtl_stats.flip_flops} · latches: {result.rtl_stats.latches}
+          </span>
+        ) : (
+          <span className="text-amber-300/80">
+            netlist Yosys: {syn?.stats.flip_flops ?? 0} FF · {syn?.stats.gates ?? 0} células
+            {syn?.sandboxed ? ' · isolada' : ''}
+          </span>
+        )}
         <span className="ml-auto">
           {result.project.files.length} arquivo(s) · top {result.project.top_module ?? '—'}
         </span>

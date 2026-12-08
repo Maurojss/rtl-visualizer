@@ -359,6 +359,17 @@ function Stats() {
             FFs: {syn.stats.flip_flops} · latches: {syn.stats.latches} · portas:{' '}
             {syn.stats.gates} · mux: {syn.stats.multiplexers}
           </div>
+          {syn.netlist?.length ? (
+            <div className="text-amber-200/90">
+              netlist: {syn.netlist.reduce((n, m) => n + m.components.length, 0)} células em{' '}
+              {syn.netlist.length} módulo(s) — alterne para “netlist” no topo para ver.
+            </div>
+          ) : null}
+          {syn.netlist_diagnostics?.map((d) => (
+            <div key={d.code + d.message} className="text-amber-300/90">
+              {d.code}: {d.message}
+            </div>
+          ))}
           <div className="opacity-70">{syn.message}</div>
         </div>
       ) : (

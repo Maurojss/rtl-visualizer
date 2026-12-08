@@ -243,6 +243,18 @@ class SynthesisReport(BaseModel):
         description="True when the tool ran inside an isolated container.",
     )
     stats: SynthesisStats = Field(default_factory=SynthesisStats)
+    netlist: list[Module] = Field(
+        default_factory=list,
+        description=(
+            "Gate-level structure parsed from the netlist the tool produced. "
+            "Every entity has provenance='synthesis'; it is never mixed with "
+            "the elaborated RTL modules."
+        ),
+    )
+    netlist_diagnostics: list[Diagnostic] = Field(
+        default_factory=list,
+        description="Problems found while rendering the synthesized netlist.",
+    )
 
 
 class IndependentCheck(BaseModel):
