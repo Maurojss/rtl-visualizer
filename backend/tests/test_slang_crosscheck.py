@@ -17,7 +17,10 @@ from app.analyzers import slang_frontend  # noqa: E402
 from app.analyzers.engine import analyze_sources  # noqa: E402
 
 EXAMPLES = Path(__file__).resolve().parents[2] / "examples"
-VALID = ["register_8bit", "register_reset", "counter", "register_enable", "fsm", "hierarchical"]
+VALID = [
+    "register_8bit", "register_reset", "counter",
+    "register_enable", "fsm", "hierarchical", "mux",
+]
 
 
 def load(case: str) -> list[tuple[str, str]]:

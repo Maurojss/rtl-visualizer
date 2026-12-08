@@ -90,6 +90,31 @@ container. Nesta máquina já existe um com Yosys 0.66, Verilator 5.048, Icarus
 Detalhes, diferenças de interpretador e o aviso de que **toolbox não é sandbox
 de segurança**: [`docs/ENVIRONMENT.md`](docs/ENVIRONMENT.md).
 
+### Exemplo: um mux 2:1
+
+`examples/mux/mux.sv` é um multiplexador de 8 bits reduzido a uma linha:
+
+```systemverilog
+module mux2 #(parameter W = 8) (
+    input  logic [W-1:0] a,
+    input  logic [W-1:0] b,
+    input  logic         sel,
+    output logic [W-1:0] y
+);
+    assign y = sel ? a : b;
+endmodule
+```
+
+O mesmo circuito nas duas visões do produto:
+
+| RTL elaborado | Netlist do Yosys |
+|---|---|
+| ![mux no canvas RTL](docs/screenshots/mux-rtl.png) | ![mux na netlist](docs/screenshots/mux-netlist.png) |
+
+Na visão RTL o elaborador próprio infere um bloco `mux` com as três entradas e
+uma saída; na visão netlist o Yosys devolve a célula `$mux` real. As duas têm
+5 nós e 4 conexões — sem flip-flops, porque um mux é puramente combinacional.
+
 Sem frontend, a API é utilizável direto:
 
 ```bash
@@ -113,8 +138,8 @@ cd frontend && npm run test
 cd frontend && npm run typecheck && npm run build
 ```
 
-Estado atual: **75 testes de backend** no host (sandbox podman) — na toolbox,
-74 passam e o teste de sandbox é pulado, porque não há podman dentro do
+Estado atual: **78 testes de backend** no host (sandbox podman) — na toolbox,
+77 passam e o teste de sandbox é pulado, porque não há podman dentro do
 container — e **8 testes de frontend** passando.
 
 ---

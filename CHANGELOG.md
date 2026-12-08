@@ -2,6 +2,33 @@
 
 Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), semver.
 
+## [0.3.1] — 2026-12-07
+
+### Adicionado
+
+- Exemplo `examples/mux/mux.sv`: mux 2:1 de 8 bits com uma única atribuição
+  ternária. O elaborador infere um bloco `mux`; o Yosys devolve um `$mux`.
+  Capturas em `docs/screenshots/mux-rtl.png` e `mux-netlist.png`.
+- Teste `test_mux2_infers_mux_with_real_branch_wiring` (portas, largura,
+  ligação de `sel`/`a`/`b` e zero flip-flops) e o caso no cross-check com slang.
+
+### Corrigido
+
+- **Canvas com largura zero.** O container do React Flow não tinha `w-full`,
+  então o grafo era calculado e desenhado fora da área visível; o primeiro
+  `fitView` também não tinha o que ajustar. Agora ocupa a largura disponível.
+- Controles de zoom do React Flow apareciam como um bloco branco; receberam o
+  tema escuro.
+- Rodapé da visão netlist mostrava `0 células` para um mux (as células `$mux`
+  não entram em `gates`). Agora mostra FF, nós e multiplexadores separados.
+
+### Validado
+
+- `mux` no host: 0 diagnósticos, 5 componentes, 4 conexões, 0 FF nas duas
+  visões; netlist com `$mux` e `sandboxed=true`.
+- 78 testes de backend no host; 77 + 1 skipped na toolbox.
+- Captura via Chromium headless: 5 nós em RTL e 5 na netlist.
+
 ## [0.3.0] — 2026-12-07
 
 ### Adicionado

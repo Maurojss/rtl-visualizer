@@ -36,6 +36,24 @@ body {
   background: #070c18;
 }
 
+.react-flow__controls {
+  box-shadow: none;
+}
+
+.react-flow__controls-button {
+  background: #0b1220;
+  border-bottom: 1px solid #1e293b;
+  color: #94a3b8;
+}
+
+.react-flow__controls-button:hover {
+  background: #111c33;
+}
+
+.react-flow__controls-button svg {
+  fill: #94a3b8;
+}
+
 .grid-bg {
   background-image: radial-gradient(circle at 1px 1px, #16213a 1px, transparent 0);
   background-size: 22px 22px;

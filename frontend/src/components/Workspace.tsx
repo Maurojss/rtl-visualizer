@@ -161,7 +161,9 @@ export default function Workspace() {
           </span>
         ) : (
           <span className="text-amber-300/80">
-            netlist Yosys: {syn?.stats.flip_flops ?? 0} FF · {syn?.stats.gates ?? 0} células
+            netlist Yosys: {syn?.stats.flip_flops ?? 0} FF ·{' '}
+            {syn?.netlist?.reduce((n, m) => n + m.components.length, 0) ?? 0} nós ·{' '}
+            {syn?.stats.multiplexers ?? 0} mux
             {syn?.sandboxed ? ' · isolada' : ''}
           </span>
         )}

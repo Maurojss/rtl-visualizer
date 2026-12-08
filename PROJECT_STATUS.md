@@ -6,13 +6,14 @@ Data da verificação: 2026-12-07. Máquina: Linux, Python 3.11.2, Node 26.13.1.
 
 | Verificação | Comando | Resultado |
 |---|---|---|
-| Testes backend (host, sandbox podman) | `cd backend && .venv/bin/python -m pytest -q` | **75 passed** |
-| Testes backend (toolbox, Yosys 0.66) | `toolbox run ... .venv-tb/bin/python -m pytest -q` | **74 passed, 1 skipped** (sem podman dentro do container) |
+| Testes backend (host, sandbox podman) | `cd backend && .venv/bin/python -m pytest -q` | **78 passed** |
+| Testes backend (toolbox, Yosys 0.66) | `toolbox run ... .venv-tb/bin/python -m pytest -q` | **77 passed, 1 skipped** (sem podman dentro do container) |
 | Tipos frontend | `cd frontend && npm run typecheck` | sem erros |
 | Testes frontend | `cd frontend && npm run test` | **8 passed** |
 | Build produção | `cd frontend && npx vite build` | `dist/` gerado, 384 kB JS |
 | API viva | `curl /api/health` | `200`, `yosys.available=true`, `sandbox.ready=true`, `slang=12.2.0` |
 | Análise via HTTP | `curl -F files=@examples/counter/counter.sv /api/analyze` | `200`, `count` 4b `DFFR`, netlist Yosys de 6 componentes |
+| Exemplo mux | `curl -F files=@examples/mux/mux.sv /api/analyze` | `200`, bloco `mux` 8b, 0 FF; netlist `$mux`, 5 nós |
 | Proxy Vite | `curl :5173/api/health` | `200` |
 | Síntese real (toolbox) | `RTLV_ALLOW_UNSANDBOXED_SYNTHESIS=1` + Yosys 0.66 | `status=ok`, FF RTL = FF Yosys nos 4 exemplos |
 | Síntese em sandbox | `podman run` com `--network none` | `status=ok`, `sandboxed=true`, FF RTL = FF Yosys |
@@ -37,6 +38,7 @@ Data da verificação: 2026-12-07. Máquina: Linux, Python 3.11.2, Node 26.13.1.
 | Sandbox de execução | validado | podman rootless, rede desligada, rootfs read-only |
 | Simulação/timing | não iniciado | — |
 | Mapeamento tecnológico | não iniciado | — |
+| Exemplo mux | pronto | `examples/mux`; capturas em `docs/screenshots/` |
 
 ## O que a UI diz ao usuário
 

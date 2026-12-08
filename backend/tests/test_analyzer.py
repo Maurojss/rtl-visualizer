@@ -204,3 +204,26 @@ def test_malformed_sources_never_raise(source: str):
     modules, diags = parse_file(source)
     # either it parses or it yields a diagnostic; never an exception
     assert modules or diags
+
+
+def test_mux2_infers_mux_with_real_branch_wiring():
+    result = analyze_example("mux")
+    assert not [d for d in result.diagnostics if d.severity.value == "error"]
+    assert registers(result) == []
+    assert result.rtl_stats.flip_flops == 0
+
+    (mux,) = [c for c in result.modules[0].components if c.kind == "mux"]
+    assert mux.width == 8
+    assert [p.name for p in mux.ports] == ["sel", "a", "b", "y"]
+
+    by_pin = {
+        (c.src.pin, c.dst.pin)
+        for c in result.modules[0].connections
+        if c.dst.component == mux.id
+    }
+    # sel ? a : b  ->  the true branch lands on the mux "a" pin.
+    assert by_pin == {("out", "sel"), ("out", "a"), ("out", "b")}
+    assert any(
+        c.src.component == mux.id and c.dst.pin == "in"
+        for c in result.modules[0].connections
+    )

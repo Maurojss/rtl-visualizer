@@ -65,7 +65,7 @@ function Canvas() {
   }
 
   return (
-    <div className="relative flex-1" ref={wrapper}>
+    <div className="relative w-full flex-1" ref={wrapper}>
       <div className="absolute right-3 top-3 z-10 flex gap-2">
         <button
           onClick={() => void fitView({ padding: 0.2, duration: 300 })}
@@ -129,7 +129,7 @@ function Canvas() {
 export default function CircuitPanel() {
   return (
     <ReactFlowProvider>
-      <div className="flex h-full flex-col">
+      <div className="flex h-full w-full min-w-0 flex-col">
         <Canvas />
       </div>
     </ReactFlowProvider>

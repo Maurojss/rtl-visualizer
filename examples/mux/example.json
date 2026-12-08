@@ -1,0 +1,8 @@
+{
+  "description": "2:1 multiplexer, 8 bits wide — one ternary, one mux block in RTL and one $mux cell in the netlist",
+  "top_module": "mux2",
+  "expected": {
+    "components_include": ["mux"],
+    "total_flip_flops": 0
+  }
+}
