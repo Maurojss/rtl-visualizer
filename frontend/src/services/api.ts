@@ -1,4 +1,4 @@
-import type { AnalysisResult, ExampleInfo, HealthInfo } from '../types/ir'
+import type { AnalysisResult, ExampleInfo, HealthInfo, SimulationReport } from '../types/ir'
 
 const BASE = import.meta.env.VITE_API_BASE ?? ''
 
@@ -72,4 +72,27 @@ export async function analyze(
   const res = await fetch(`${BASE}/api/analyze`, { method: 'POST', body: form })
   if (!res.ok) throw toError(res.status, await readJson(res))
   return (await res.json()) as AnalysisResult
+}
+
+export interface SimulateOptions {
+  projectName?: string
+  topModule?: string | null
+  cycles?: number
+  seed?: number
+}
+
+export async function simulate(
+  files: File[],
+  options: SimulateOptions = {},
+): Promise<SimulationReport> {
+  const form = new FormData()
+  for (const file of files) form.append('files', file, file.name)
+  form.append('project_name', options.projectName ?? 'untitled')
+  if (options.topModule) form.append('top_module', options.topModule)
+  form.append('cycles', String(options.cycles ?? 24))
+  form.append('seed', String(options.seed ?? 1))
+
+  const res = await fetch(`${BASE}/api/simulate`, { method: 'POST', body: form })
+  if (!res.ok) throw toError(res.status, await readJson(res))
+  return (await res.json()) as SimulationReport
 }

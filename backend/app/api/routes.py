@@ -13,6 +13,8 @@ from ..analyzers.engine import AnalysisLimitError, analyze_sources
 from ..core.config import settings
 from ..security.ratelimit import limiter
 from ..security.uploads import UploadRejected, validate
+from ..simulation import engine as simulation_engine
+from ..simulation import runner as simulation_runner
 from ..synthesis import yosys
 
 router = APIRouter(prefix="/api", tags=["rtl"])
@@ -58,7 +60,11 @@ async def health() -> dict:
             "max_modules": settings.max_modules,
             "max_source_lines": settings.max_source_lines,
         },
-        "tools": {"yosys": yosys.probe(), "slang": slang_frontend.probe()},
+        "tools": {
+            "yosys": yosys.probe(),
+            "slang": slang_frontend.probe(),
+            "simulation": simulation_runner.probe(),
+        },
     }
 
 
@@ -140,6 +146,74 @@ async def analyze(
         raise HTTPException(status_code=413, detail=str(exc)) from None
 
     return json.loads(result.model_dump_json())
+
+
+@router.post("/simulate")
+async def simulate(
+    request: Request,
+    files: list[UploadFile] = File(...),
+    top_module: str | None = Form(default=None),
+    cycles: int = Form(default=24),
+    seed: int = Form(default=1),
+    project_name: str = Form(default="untitled"),
+) -> dict:
+    """Simulate the sources with automatic stimulus and return a VCD trace."""
+    limiter.check(_client_key(request))
+
+    if not files:
+        raise HTTPException(status_code=400, detail="no files uploaded")
+    if len(files) > settings.max_files:
+        raise HTTPException(
+            status_code=413,
+            detail=f"too many files ({len(files)} > {settings.max_files})",
+        )
+    if not 2 <= cycles <= 128:
+        raise HTTPException(
+            status_code=422, detail="cycles must be between 2 and 128"
+        )
+    if not 0 <= seed <= 2**31 - 1:
+        raise HTTPException(status_code=422, detail="seed is out of range")
+
+    accepted = []
+    total = 0
+    for upload in files:
+        try:
+            data = await upload.read(settings.max_file_bytes + 1)
+        except Exception:
+            raise HTTPException(status_code=400, detail="could not read upload")
+        total += len(data)
+        if total > settings.max_request_bytes:
+            raise HTTPException(status_code=413, detail="request body too large")
+        try:
+            accepted.append(validate(upload.filename or "", data))
+        except UploadRejected as exc:
+            raise HTTPException(
+                status_code=exc.status,
+                detail={"code": exc.code, "message": exc.message},
+            ) from None
+        finally:
+            await upload.close()
+
+    safe_name = "".join(
+        c for c in project_name[:64] if c.isprintable()
+    ) or "untitled"
+
+    try:
+        report = await asyncio.wait_for(
+            asyncio.to_thread(
+                simulation_engine.simulate,
+                [(f.name, f.text) for f in accepted],
+                safe_name,
+                top_module,
+                cycles,
+                seed,
+            ),
+            timeout=settings.simulation_timeout_seconds + 10,
+        )
+    except asyncio.TimeoutError:
+        raise HTTPException(status_code=504, detail="simulation timed out") from None
+
+    return json.loads(report.model_dump_json())
 
 
 def _client_key(request: Request) -> str:

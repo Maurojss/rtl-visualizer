@@ -1,4 +1,4 @@
-# Modelo de dados — IR v1.2.0
+# Modelo de dados — IR v1.3.0
 
 Contrato entre análise, API e interface. Implementado em
 `backend/app/models/ir.py`. Versão reportada em `AnalysisResult.ir_version`.
@@ -7,7 +7,7 @@ Contrato entre análise, API e interface. Implementado em
 
 ```json
 {
-  "ir_version": "1.2.0",
+  "ir_version": "1.3.0",
   "project": { "name": "counter", "top_module": "counter", "files": ["counter.sv"] },
   "modules": [ ... ],
   "diagnostics": [ ... ],
@@ -178,6 +178,12 @@ Códigos atuais:
 | `SV3002` | bits de flip-flop ou latch divergem |
 | `SV3003` | larguras de registrador divergem |
 | `SV3004` | contagem de instâncias diverge |
+| `SV4002` | o testbench gerado ou as fontes não compilaram |
+| `SV4003` | o simulador não iniciou |
+| `SV4004` | dump sem nenhuma borda de clock |
+| `SV4005` | porta ausente no dump (mostrada como desconhecida) |
+| `SV4010` | limites de análise excedidos antes de simular |
+| `SV4011` | não foi possível determinar o módulo topo |
 | `SV2101` | módulo duplicado |
 | `SV2102` | top module pedido não existe |
 | `SV2103` | múltiplos candidatos a top |
@@ -228,6 +234,51 @@ Checagens **estritas** (uma divergência vira diagnóstico `SV3001`–`SV3004`):
 
 **Informativas**, nunca tratadas como bug: contagem de muxes. O Yosys pode
 absorver o mux de enable dentro de um `$dffe` ou fundir muxes equivalentes.
+
+## 11. Simulação
+
+```json
+{
+  "tool": "iverilog",
+  "version": "Icarus Verilog version 11.0 (stable) ()",
+  "status": "ok",
+  "sandboxed": true,
+  "module": "mux2",
+  "clock": null,
+  "reset": null,
+  "enable": null,
+  "period_ns": 10,
+  "reset_cycles": 2,
+  "seed": 1,
+  "stimulus": "auto",
+  "simulated_ns": 270,
+  "sample_times_ns": [5, 15, 25, 35],
+  "signals": [
+    {
+      "name": "y", "width": 8, "direction": "output", "role": "output",
+      "changes": [
+        { "t": 0, "bits": "00000000", "hex": "00" },
+        { "t": 30, "bits": "00100010", "hex": "22" }
+      ]
+    }
+  ],
+  "testbench": "`timescale 1ns / 1ps\n...",
+  "diagnostics": []
+}
+```
+
+`signals[].changes` é a lista de mudanças do VCD, não uma amostra por ciclo:
+`sample_times_ns` define a grade (bordas de subida do clock do testbench) e o
+valor em cada borda é a última mudança em `t <= borda`. Bits `x`/`z` são
+preservados em `bits`; nesse caso `hex` é `null` — nunca zero.
+
+`stimulus="auto"` é uma promessa: o testbench só conhece portas, larguras e o
+clock/reset/enable inferidos. Ele não conhece o protocolo do circuito.
+
+`status`: `ok | unavailable | error`. Sem simulador, `unavailable` com o motivo.
+`SimulationReport` é devolvido por `POST /api/simulate` como corpo próprio — a
+análise estrutural nunca inventa onda e o envelope de `/api/analyze` não o
+contém.
 
 ## 9. Compatibilidade
 

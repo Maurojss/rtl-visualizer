@@ -2,6 +2,48 @@
 
 Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), semver.
 
+## [0.5.0] — 2026-12-08
+
+### Adicionado
+
+- **Simulação funcional (fase A)** em `app/simulation/`:
+  - `testbench.py` gera um testbench determinístico a partir do IR: clock de
+    10 ns, 2 ciclos de reset com a polaridade inferida, enable inativo nos
+    ciclos 2 e 3, dados pseudoaleatórios de uma seed em Python (não do RNG do
+    simulador);
+  - `runner.py` executa `iverilog` + `vvp` na imagem `rtlv-sim` com
+    `--network none`, `--read-only`, `--cap-drop ALL`, sem privilégios novos,
+    `--pids-limit 64`, `--memory 256m` e timeout; o fallback local exige
+    `RTLV_ALLOW_UNSANDBOXED_SIMULATION=1`;
+  - `vcd.py` lê o VCD por escopo, resolve **aliases** (o clock do testbench e a
+    porta do DUT compartilham id), preserva `x`/`z` e converte o timescale
+    (o Icarus grava em ps) para ns;
+  - `engine.py` monta `SimulationReport` com `sample_times_ns` e `changes` por
+    sinal.
+- `POST /api/simulate` com `cycles` (2–128) e `seed` validados; `GET
+  /api/health` passa a informar `tools.simulation`.
+- Aba **Simulação** no inspetor: valores por borda, linhas de reset destacadas,
+  `x`/`z` em vermelho, testbench gerado visível e botão "outra seed". Selo
+  `sim: ok · N bordas` no cabeçalho.
+- `docker/Dockerfile.simulation` e `scripts/simulation-check.sh` (imagem
+  `rtlv-sim:0.1`, Icarus 11.0 do Debian 12).
+- Testes: `test_vcd.py` (7), `test_testbench.py` (10), `test_simulation.py` (7)
+  e dois casos de API.
+
+### Alterado
+
+- IR sobe para **1.3.0**: `SimulationReport`, `WaveSignal`, `WaveChange` e
+  `AnalysisResult.simulation` (campo aditivo, sem quebra).
+- `scripts/dev-toolbox.sh` habilita a simulação local junto da síntese.
+
+### Validado
+
+- `mux`: 28 bordas; em todas `y == sel ? a : b`, inclusive com `sel` mudando.
+- `counter`: 2 bordas de reset em `count=0`, depois `1,2,3,…`.
+- `register_enable`: `q` não muda enquanto `enable=0`.
+- `register_enable`: `q` começa em `x` e o valor é preservado, não zerado.
+- 118 testes de backend no host; 117 + 1 skipped na toolbox (Icarus 13).
+
 ## [0.4.0] — 2026-12-07
 
 ### Adicionado

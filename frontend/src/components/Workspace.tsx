@@ -39,6 +39,7 @@ export default function Workspace() {
   const syn = result.synthesis
   const check = result.independent_check
   const crosscheck = result.crosscheck
+  const simulation = useDeskStore((s) => s.simulation)
 
   return (
     <div className="flex h-screen flex-col overflow-hidden bg-[#070c18]">
@@ -148,6 +149,24 @@ export default function Workspace() {
               }`}
             >
               RTL×net: {crosscheck.status}
+            </button>
+          )}
+          {simulation && (
+            <button
+              onClick={() => setTab('simulation')}
+              title={simulation.message ?? undefined}
+              className={`rounded border px-2 py-0.5 ${
+                simulation.status === 'ok'
+                  ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-300'
+                  : simulation.status === 'error'
+                    ? 'border-rose-500/50 bg-rose-500/10 text-rose-200'
+                    : 'border-slate-700 text-slate-400'
+              }`}
+            >
+              sim: {simulation.status}
+              {simulation.status === 'ok'
+                ? ` · ${simulation.sample_times_ns.length} bordas`
+                : ''}
             </button>
           )}
           <button

@@ -70,11 +70,14 @@ Marco: alternar entre banco de 4 bits e quatro flip-flops no `counter`.
 - [ ] SAST (bandit/semgrep) e auditoria de dependências em CI
 - [ ] fuzz do parser
 
-## Fase 7 — Simulação e temporização ⬜
+## Fase 7 — Simulação e temporização 🟡
 
-- [ ] integração com simulador (Verilator/Icarus)
-- [ ] formas de onda
-- [ ] comparação de valores
+- [x] integração com simulador (Icarus, em container) e testbench automático
+- [x] valores por borda de clock na aba **Simulação**
+- [ ] wave viewer interativo (zoom, cursor, faixas)
+- [ ] cursor de tempo ligado ao canvas (acender o valor de cada net)
+- [ ] testbench fornecido pelo usuário
+- [ ] temporização pós-síntese (SDF) — só com biblioteca real
 
 ## Fase 8 — Mapeamento tecnológico ⬜
 

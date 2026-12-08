@@ -1,0 +1,188 @@
+"""Simulation pipeline: sources -> automatic testbench -> VCD -> IR trace."""
+
+from __future__ import annotations
+
+from ..models.ir import (
+    Diagnostic,
+    PortDirection,
+    Severity,
+    SimulationReport,
+    WaveChange,
+    WaveSignal,
+)
+from . import runner, testbench, vcd
+
+MAX_CYCLES = 128
+MIN_CYCLES = 2
+MAX_TESTBENCH_CHARS = 16_000
+
+
+def simulate(
+    files: list[tuple[str, str]],
+    project_name: str = "untitled",
+    top_module: str | None = None,
+    cycles: int = testbench.DEFAULT_CYCLES,
+    seed: int = testbench.DEFAULT_SEED,
+) -> SimulationReport:
+    """Simulate the design with automatic stimulus and return a trace.
+
+    The structural analysis is run again here without synthesis: the simulator
+    needs the elaborated ports, not the netlist. It is cheap (no tool is
+    invoked) and keeps this endpoint independent from the synthesis path.
+    """
+    from ..analyzers.engine import AnalysisLimitError, analyze_sources
+
+    cycles = max(MIN_CYCLES, min(MAX_CYCLES, int(cycles)))
+    seed = max(0, min(2**31 - 1, int(seed)))
+
+    if not runner.available():
+        info = runner.probe()
+        return unavailable(
+            "no simulation backend is available: Icarus Verilog was not found "
+            f"on this host and the sandbox image '{info['image']}' is not built. "
+            "The structural views do not depend on this."
+        )
+
+    try:
+        analysis = analyze_sources(
+            files, project_name, top_module, run_synthesis=False
+        )
+    except AnalysisLimitError as exc:
+        return _error("error", str(exc), code="SV4010")
+
+    name = analysis.project.top_module
+    module = next((m for m in analysis.modules if m.name == name), None)
+    if module is None:
+        return _error(
+            "error",
+            "no top module could be determined, so there is nothing to simulate",
+            code="SV4011",
+        )
+
+    bench = testbench.build(module, name, cycles=cycles, seed=seed)
+    run = runner.run(files, bench.text)
+
+    if run.error:
+        report = _error(
+            "error",
+            run.error,
+            code="SV4002" if run.returncode > 0 else "SV4003",
+            module=name,
+        )
+        report.testbench = bench.text[:MAX_TESTBENCH_CHARS]
+        if run.output:
+            report.message = f"{run.error}: {run.output[:1200]}"
+        return report
+
+    parsed = vcd.parse(run.vcd or "")
+    prefix = f"{bench.scope}."
+    clock_trace = parsed.changes(
+        f"{bench.tb_scope}.{bench.internal_clock}"
+    )
+    sample_times = vcd.rising_edges(clock_trace)
+    if not sample_times:
+        report = _error(
+            "error",
+            "the simulator produced a dump without a single clock edge",
+            code="SV4004",
+            module=name,
+        )
+        report.sandboxed = run.sandboxed
+        report.testbench = bench.text[:MAX_TESTBENCH_CHARS]
+        return report
+
+    signals: list[WaveSignal] = []
+    diagnostics: list[Diagnostic] = []
+    for port in module.ports:
+        trace = parsed.changes(prefix + port.name)
+        role = "input" if port.direction == PortDirection.INPUT else "output"
+        if port.direction == PortDirection.INOUT:
+            role = "input"
+        if port.name == bench.clock:
+            role = "clock"
+        elif port.name == bench.reset:
+            role = "reset"
+        elif port.name == bench.enable:
+            role = "enable"
+        if not trace:
+            diagnostics.append(
+                Diagnostic(
+                    severity=Severity.WARNING,
+                    code="SV4005",
+                    message=(
+                        f"port {port.name!r} did not appear in the dump; it is "
+                        "shown as unknown"
+                    ),
+                )
+            )
+        signals.append(
+            WaveSignal(
+                name=port.name,
+                width=port.width,
+                direction=port.direction,
+                role=role,
+                changes=[
+                    WaveChange(t=stamp, bits=bits, hex=vcd.as_hex(bits))
+                    for stamp, bits in trace
+                ],
+            )
+        )
+
+    return SimulationReport(
+        tool="iverilog",
+        version=run.version,
+        available=True,
+        status="ok",
+        message=_summary(bench, len(sample_times)),
+        sandboxed=run.sandboxed,
+        module=name,
+        clock=bench.clock,
+        reset=bench.reset,
+        enable=bench.enable,
+        period_ns=bench.period_ns,
+        reset_cycles=bench.reset_cycles,
+        seed=seed,
+        stimulus="auto",
+        simulated_ns=sample_times[-1] - sample_times[0],
+        sample_times_ns=sample_times,
+        signals=signals,
+        testbench=bench.text[:MAX_TESTBENCH_CHARS],
+        diagnostics=diagnostics,
+    )
+
+
+def _summary(bench: testbench.Testbench, rows: int) -> str:
+    parts = [
+        "estímulo automático",
+        f"clock de {bench.period_ns} ns",
+        f"{bench.reset_cycles} ciclos de reset",
+        f"{bench.cycles} ciclos de dados",
+        f"seed {bench.seed}",
+    ]
+    if bench.enable:
+        parts.append("enable em nível inativo nos ciclos 2 e 3")
+    return ", ".join(parts) + f" — {rows} bordas amostradas"
+
+
+def _error(
+    status: str, message: str, code: str, module: str | None = None
+) -> SimulationReport:
+    return SimulationReport(
+        tool="iverilog",
+        status=status,  # type: ignore[arg-type]
+        message=message,
+        module=module,
+        diagnostics=[
+            Diagnostic(
+                severity=Severity.ERROR if status == "error" else Severity.WARNING,
+                code=code,
+                message=message,
+            )
+        ],
+    )
+
+
+def unavailable(reason: str) -> SimulationReport:
+    return SimulationReport(
+        tool="iverilog", available=False, status="unavailable", message=reason
+    )

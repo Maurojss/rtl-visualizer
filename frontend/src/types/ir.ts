@@ -147,6 +147,42 @@ export interface NetlistCrossCheck {
   diagnostics: Diagnostic[]
 }
 
+export interface WaveChange {
+  t: number
+  bits: string
+  hex?: string | null
+}
+
+export interface WaveSignal {
+  name: string
+  width: number
+  direction: 'input' | 'output' | 'inout'
+  role: 'clock' | 'reset' | 'enable' | 'input' | 'output'
+  changes: WaveChange[]
+}
+
+export interface SimulationReport {
+  tool: string
+  version?: string | null
+  available: boolean
+  status: 'ok' | 'unavailable' | 'error'
+  message?: string | null
+  sandboxed: boolean
+  module?: string | null
+  clock?: string | null
+  reset?: string | null
+  enable?: string | null
+  period_ns: number
+  reset_cycles: number
+  seed: number
+  stimulus: string
+  simulated_ns: number
+  sample_times_ns: number[]
+  signals: WaveSignal[]
+  testbench?: string | null
+  diagnostics: Diagnostic[]
+}
+
 export interface IndependentCheck {
   tool: string
   version?: string | null

@@ -1,4 +1,5 @@
-import type { CrossCheckItem, Diagnostic } from '../types/ir'
+import type { CrossCheckItem, Diagnostic, WaveChange, WaveSignal } from '../types/ir'
+import { runSimulation } from '../services/runAnalysis'
 import { currentModule, useDeskStore, type InspectorTab } from '../store/useDeskStore'
 
 const TABS: { id: InspectorTab; label: string }[] = [
@@ -9,6 +10,7 @@ const TABS: { id: InspectorTab; label: string }[] = [
   { id: 'diagnostics', label: 'Diagnósticos' },
   { id: 'stats', label: 'Relatório' },
   { id: 'crosscheck', label: 'RTL × netlist' },
+  { id: 'simulation', label: 'Simulação' },
 ]
 
 function severityClass(severity: string): string {
@@ -443,6 +445,191 @@ function CrossCheck() {
   )
 }
 
+const ROLE_STYLE: Record<WaveSignal['role'], string> = {
+  clock: 'text-cyan-300',
+  reset: 'text-rose-300',
+  enable: 'text-amber-300',
+  input: 'text-slate-300',
+  output: 'text-emerald-300',
+}
+
+function valueAt(signal: WaveSignal, t: number): WaveChange | null {
+  let found: WaveChange | null = null
+  for (const change of signal.changes) {
+    if (change.t > t) break
+    found = change
+  }
+  return found
+}
+
+function formatValue(change: WaveChange | null, width: number): string {
+  if (!change) return '—'
+  if (width === 1) return change.bits
+  if (change.hex) return `0x${change.hex}`
+  return change.bits
+}
+
+function Simulation() {
+  const simulation = useDeskStore((s) => s.simulation)
+  const simulating = useDeskStore((s) => s.simulating)
+  const result = useDeskStore((s) => s.result)
+
+  if (!result) return null
+
+  const start = (seed: number) => {
+    void runSimulation(seed)
+  }
+
+  if (!simulation) {
+    return (
+      <div className="p-4">
+        <p className="max-w-3xl text-[11px] leading-relaxed text-slate-400">
+          A simulação usa o <span className="text-slate-200">Icarus Verilog</span> num
+          container isolado para gerar uma forma de onda real. O estímulo é automático:
+          clock de 10 ns, dois ciclos de reset e entradas pseudoaleatórias com semente
+          fixa. Ele <span className="text-slate-200">não conhece o protocolo</span> do
+          seu circuito — um handshake ou uma memória inicializada precisariam de um
+          testbench escrito à mão.
+        </p>
+        <button
+          onClick={() => start(1)}
+          disabled={simulating}
+          className="mt-3 rounded border border-emerald-500/50 bg-emerald-500/10 px-3 py-1 font-mono text-[11px] text-emerald-200 disabled:cursor-wait disabled:opacity-50"
+        >
+          {simulating ? 'simulando…' : 'simular agora (seed 1)'}
+        </button>
+      </div>
+    )
+  }
+
+  const statusStyle =
+    simulation.status === 'ok'
+      ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-300'
+      : simulation.status === 'unavailable'
+        ? 'border-slate-700 bg-slate-900/60 text-slate-400'
+        : 'border-rose-500/50 bg-rose-500/10 text-rose-200'
+
+  return (
+    <div className="p-3">
+      <div className="mb-2 flex flex-wrap items-center gap-2">
+        <span
+          className={`rounded border px-2 py-0.5 font-mono text-[10px] uppercase tracking-wider ${statusStyle}`}
+        >
+          simulação: {simulation.status}
+        </span>
+        {simulation.status === 'ok' && (
+          <>
+            <span className="font-mono text-[10px] text-slate-400">
+              {simulation.tool}
+              {simulation.version ? ` · ${simulation.version}` : ''}
+              {simulation.sandboxed ? ' · sandbox' : ''}
+            </span>
+            <span className="font-mono text-[10px] text-slate-500">
+              {simulation.sample_times_ns.length} bordas · {simulation.simulated_ns} ns
+              simulados · seed {simulation.seed}
+            </span>
+          </>
+        )}
+        <button
+          onClick={() => start(simulation.seed + 1)}
+          disabled={simulating}
+          className="ml-auto rounded border border-slate-700 px-2 py-0.5 font-mono text-[10px] text-slate-400 hover:border-emerald-500/50 hover:text-emerald-200 disabled:cursor-wait disabled:opacity-50"
+        >
+          {simulating ? 'simulando…' : 'outra seed'}
+        </button>
+      </div>
+
+      {simulation.message && (
+        <p className="mb-2 text-[11px] leading-relaxed text-slate-400">
+          {simulation.message}
+        </p>
+      )}
+
+      {simulation.status !== 'ok' && (
+        <div className="rounded border border-slate-800 bg-slate-950/70 px-3 py-2 text-[11px] text-slate-400">
+          {simulation.status === 'unavailable'
+            ? 'Sem simulador disponível. As visões RTL e netlist continuam válidas e não dependem disto.'
+            : 'A simulação não produziu onda. A mensagem acima é do compilador/simulador, não uma estimativa.'}
+        </div>
+      )}
+
+      {simulation.status === 'ok' && simulation.signals.length > 0 && (
+        <div className="overflow-auto rounded border border-slate-800">
+          <table className="w-full table-fixed border-collapse font-mono text-[10px]">
+            <thead className="sticky top-0 z-10 bg-slate-950">
+              <tr>
+                <th className="sticky left-0 z-20 w-24 border-b border-slate-700 bg-slate-950 px-2 py-1 text-left font-normal text-slate-500">
+                  t (ns)
+                </th>
+                {simulation.signals.map((signal) => (
+                  <th
+                    key={signal.name}
+                    className={`border-b border-slate-700 px-2 py-1 text-right font-normal ${ROLE_STYLE[signal.role]}`}
+                    title={`${signal.role} · ${signal.width} bit(s)`}
+                  >
+                    {signal.name}
+                    <span className="ml-1 text-slate-600">[{signal.width}]</span>
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {simulation.sample_times_ns.map((t, index) => {
+                const inReset = index < simulation.reset_cycles
+                return (
+                  <tr
+                    key={t}
+                    className={inReset ? 'bg-rose-500/5' : 'odd:bg-slate-900/30'}
+                  >
+                    <td className="sticky left-0 z-10 w-24 whitespace-nowrap border-b border-slate-800/60 bg-inherit px-2 py-0.5 text-slate-500">
+                      {t}
+                      {inReset && <span className="ml-1 text-rose-400">reset</span>}
+                    </td>
+                    {simulation.signals.map((signal) => {
+                      const change = valueAt(signal, t)
+                      const text = formatValue(change, signal.width)
+                      return (
+                        <td
+                          key={`${t}.${signal.name}`}
+                          title={change ? change.bits : 'sem dado'}
+                          className={`border-b border-slate-800/60 px-2 py-0.5 text-right ${
+                            text.includes('x') || text.includes('z')
+                              ? 'text-rose-300'
+                              : 'text-slate-200'
+                          }`}
+                        >
+                          {text}
+                        </td>
+                      )
+                    })}
+                  </tr>
+                )
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {simulation.testbench && (
+        <details className="mt-3 rounded border border-slate-800 bg-slate-950/60">
+          <summary className="cursor-pointer px-3 py-1.5 text-[10px] uppercase tracking-wider text-slate-400">
+            testbench gerado (estímulo automático)
+          </summary>
+          <pre className="max-h-64 overflow-auto px-3 py-2 text-[10px] leading-snug text-slate-300">
+            {simulation.testbench}
+          </pre>
+        </details>
+      )}
+
+      <p className="mt-3 text-[10px] leading-relaxed text-slate-500">
+        A onda vem de uma simulação real do código com estímulo automático — não é uma
+        previsão do elaborador. Ela mostra o que aconteceu com <em>aquele</em> estímulo;
+        não prova que o circuito está correto.
+      </p>
+    </div>
+  )
+}
+
 function Stats() {
   const result = useDeskStore((s) => s.result)
   const module = useDeskStore(currentModule)
@@ -583,6 +770,7 @@ export default function Inspector() {
         {tab === 'diagnostics' && <Diagnostics />}
         {tab === 'stats' && <Stats />}
         {tab === 'crosscheck' && <CrossCheck />}
+        {tab === 'simulation' && <Simulation />}
       </div>
     </div>
   )

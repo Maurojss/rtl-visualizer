@@ -1,4 +1,5 @@
-import { analyze } from './api'
+import { analyze, simulate } from './api'
+import type { SimulationReport } from '../types/ir'
 import { useDeskStore } from '../store/useDeskStore'
 import { fetchExample } from './api'
 
@@ -42,5 +43,45 @@ export async function runExample(name: string): Promise<void> {
     )
   } catch (err) {
     store.setError(err instanceof Error ? err.message : 'falha ao carregar exemplo')
+  }
+}
+
+
+export async function runSimulation(seed = 1, cycles = 24): Promise<void> {
+  const store = useDeskStore.getState()
+  const result = store.result
+  if (!result) return
+  store.setSimulating(true)
+  try {
+    const files = store.files.map(
+      (doc) => new File([doc.text], doc.name, { type: 'text/plain' }),
+    )
+    const report = await simulate(files, {
+      projectName: result.project.name,
+      topModule: result.project.top_module,
+      cycles,
+      seed,
+    })
+    store.setSimulation(report)
+  } catch (err) {
+    // Keep the failure inside the simulation panel: a failed simulation must
+    // not look like a failed analysis.
+    const report: SimulationReport = {
+      tool: 'iverilog',
+      available: false,
+      status: 'error',
+      message: err instanceof Error ? err.message : 'falha na simulação',
+      sandboxed: false,
+      period_ns: 10,
+      reset_cycles: 2,
+      seed,
+      stimulus: 'auto',
+      simulated_ns: 0,
+      sample_times_ns: [],
+      signals: [],
+      testbench: null,
+      diagnostics: [],
+    }
+    store.setSimulation(report)
   }
 }

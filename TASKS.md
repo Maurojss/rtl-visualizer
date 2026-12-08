@@ -55,6 +55,13 @@ Formato: `[P]` prioridade (1 maior), `[área]`. Tarefa só fecha com evidência.
       register_enable e fsm
 - [x] `[P2][env]` `requirements.txt` com faixas compatíveis com Python 3.11 e 3.14
 - [x] `[P2][env]` `scripts/dev-toolbox.sh` e `docs/ENVIRONMENT.md`
+- [x] `[P1][sim]` testbench automático determinístico (clock, reset, enable,
+      dados com seed) em `app/simulation/testbench.py`
+- [x] `[P1][sim]` Icarus isolado em `rtlv-sim` + parser de VCD com aliases e
+      x/z preservados
+- [x] `[P1][sim]` `POST /api/simulate` + aba **Simulação** com valores por borda
+      e testbench visível. Evidência: `tests/test_simulation.py` (7 casos) e
+      `tests/test_testbench.py` + `tests/test_vcd.py` (17 casos)
 
 ## Bloqueado
 

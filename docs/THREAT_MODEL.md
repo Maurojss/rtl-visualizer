@@ -20,7 +20,9 @@ Premissa: o usuário pode ser hostil; o RTL é sempre não confiável.
 | 11 | Denial of service | Zip bomb / compressão | Baixa | Alto | sem descompressão | fora de escopo |
 | 12 | Denial of service | Parser quadrático com entrada patológica | Média | Médio | 20 000 linhas, 200 módulos, timeout 20 s | parcial |
 | 13 | Denial of service | Requisições repetidas | Alta | Médio | 20/60 s por cliente | parcial (por processo) |
-| 14 | Elevation of privilege | Execução de binário EDA sem isolamento | Média | Crítico | Yosys roda em container podman: rede desligada, rootfs read-only, sem caps, não-root, limites de pid/memória | coberto quando a imagem existe; fallback local exige flag |
+| 14 | Elevation of privilege | Execução de binário EDA sem isolamento | Média | Crítico | Yosys e Icarus rodam em containers podman separados: rede desligada, rootfs read-only, sem caps, não-root, limites de pid/memória | coberto quando a imagem existe; fallback local exige flag |
+| 14b | Denial of service | RTL com `always` sem atraso trava o simulador | Alta | Médio | timeout de 25 s, `--pids-limit 64`, memória 256m, dump limitado a 8 MiB | coberto |
+| 14c | Information disclosure | `$fopen`/`$system` no Verilog lê arquivos ou chama shell | Média | Alto | container sem rede, rootfs read-only, sem caps, script fixo sem entrada do usuário | coberto |
 | 15 | Elevation of privilege | Container com privilégio / socket Docker | Baixa | Crítico | sandbox podman sem socket, sem caps, non-root, read-only; compose ainda não executado | sandbox validado; compose não |
 | 16 | Tampering | Dependência comprometida (npm/pip) | Média | Alto | versões fixadas; auditoria pendente | parcial |
 | 17 | Information disclosure | Segredo em log | Baixa | Médio | nenhum segredo é lido; logs não incluem conteúdo de arquivo | coberto |

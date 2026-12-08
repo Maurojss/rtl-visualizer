@@ -40,6 +40,11 @@ upload (multipart)
    │
    ├─ analyzers/crosscheck.py RTL × netlist: portas, FFs, larguras, instâncias
    │
+   ├─ simulation/testbench.py gera estímulo (clock, reset, enable, dados)
+   ├─ simulation/runner.py    Icarus num container (ou local, opt-in)
+   ├─ simulation/vcd.py       VCD -> changes por sinal
+   ├─ simulation/engine.py    orquestra e monta SimulationReport
+   │
    ├─ synthesis/yosys.py      opcional; se ausente ou bloqueado → unavailable
    │                          · prefere o sandbox podman
    ├─ synthesis/sandbox.py    container descartável (sem rede, rootfs ro)
@@ -119,4 +124,7 @@ quebrar laços de realimentação; saídas forçadas na coluna final.
 - larguras de expressão são aproximadas pelo máximo dos operandos (não é
   propagação de bit-width de síntese);
 - instâncias só aceitam conexão por rede simples (`.p(sig)`);
-- não há simulação nem formas de onda (fase futura).
+- a simulação mostra valores por borda de clock; o editor de onda
+  (zoom, cursor, faixas) é a fase seguinte sobre os mesmos `changes`;
+- o testbench automático não conhece protocolo, handshake nem memória inicial;
+- não há temporização pós-síntese, apenas simulação funcional do RTL.

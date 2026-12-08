@@ -1,5 +1,12 @@
 import { create } from 'zustand'
-import type { AnalysisResult, Component, ExampleInfo, HealthInfo, Module } from '../types/ir'
+import type {
+  AnalysisResult,
+  Component,
+  ExampleInfo,
+  HealthInfo,
+  Module,
+  SimulationReport,
+} from '../types/ir'
 
 export type CircuitView = 'rtl' | 'synthesis'
 
@@ -11,6 +18,7 @@ export type InspectorTab =
   | 'diagnostics'
   | 'stats'
   | 'crosscheck'
+  | 'simulation'
 
 interface SourceDoc {
   name: string
@@ -19,6 +27,8 @@ interface SourceDoc {
 
 interface DeskState {
   result: AnalysisResult | null
+  simulation: SimulationReport | null
+  simulating: boolean
   examples: ExampleInfo[]
   health: HealthInfo | null
   files: SourceDoc[]
@@ -32,6 +42,8 @@ interface DeskState {
   error: string | null
 
   setResult: (result: AnalysisResult, files: SourceDoc[]) => void
+  setSimulation: (report: SimulationReport | null) => void
+  setSimulating: (simulating: boolean) => void
   clear: () => void
   setExamples: (examples: ExampleInfo[]) => void
   setHealth: (health: HealthInfo) => void
@@ -47,6 +59,8 @@ interface DeskState {
 
 export const useDeskStore = create<DeskState>((set) => ({
   result: null,
+  simulation: null,
+  simulating: false,
   examples: [],
   health: null,
   files: [],
@@ -69,12 +83,25 @@ export const useDeskStore = create<DeskState>((set) => ({
       selected: null,
       expandedRegisters: new Set<string>(),
       tab: result.modules.length ? 'properties' : 'diagnostics',
+      simulation: null,
+      simulating: false,
       error: null,
       loading: false,
     }),
 
+  setSimulation: (simulation) => set({ simulation, simulating: false }),
+  setSimulating: (simulating) => set({ simulating }),
+
   clear: () =>
-    set({ result: null, files: [], selected: null, moduleName: null, error: null }),
+    set({
+      result: null,
+      simulation: null,
+      simulating: false,
+      files: [],
+      selected: null,
+      moduleName: null,
+      error: null,
+    }),
 
   setExamples: (examples) => set({ examples }),
   setHealth: (health) => set({ health }),

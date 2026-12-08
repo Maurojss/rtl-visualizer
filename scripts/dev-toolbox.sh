@@ -26,6 +26,7 @@ trap cleanup EXIT INT TERM
 
 echo "container: $CONTAINER"
 echo "síntese:  habilitada (RTLV_ALLOW_UNSANDBOXED_SYNTHESIS=1, uso local)"
+echo "simulação: habilitada (RTLV_ALLOW_UNSANDBOXED_SIMULATION=1, uso local)"
 
 toolbox run -c "$CONTAINER" bash -lc "
   cd '$ROOT/backend'
@@ -34,7 +35,9 @@ toolbox run -c "$CONTAINER" bash -lc "
     python3 -m venv $VENV
     $VENV/bin/pip install -q -r requirements.txt
   fi
-  RTLV_ALLOW_UNSANDBOXED_SYNTHESIS=1 $VENV/bin/uvicorn app.main:app --host 127.0.0.1 --port 8000
+  RTLV_ALLOW_UNSANDBOXED_SYNTHESIS=1 \
+  RTLV_ALLOW_UNSANDBOXED_SIMULATION=1 \
+  $VENV/bin/uvicorn app.main:app --host 127.0.0.1 --port 8000
 " &
 BACK_PID=$!
 

@@ -18,7 +18,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field, model_validator
 
-IR_VERSION = "1.2.0"
+IR_VERSION = "1.3.0"
 
 
 # --------------------------------------------------------------------------- #
@@ -288,6 +288,55 @@ class NetlistCrossCheck(BaseModel):
     compared_modules: int = 0
     skipped_modules: int = 0
     items: list[CrossCheckItem] = Field(default_factory=list)
+    diagnostics: list[Diagnostic] = Field(default_factory=list)
+
+
+class WaveChange(BaseModel):
+    """One value change of a signal in the simulation trace (VCD semantics)."""
+
+    t: int = Field(description="Time in nanoseconds.")
+    bits: str = Field(description="Value as a binary string, x/z preserved.")
+    hex: str | None = Field(
+        default=None, description="Hex rendering, or None when x/z are present."
+    )
+
+
+class WaveSignal(BaseModel):
+    name: str
+    width: int = 1
+    direction: PortDirection = PortDirection.INPUT
+    role: Literal["clock", "reset", "enable", "input", "output"] = "input"
+    changes: list[WaveChange] = Field(default_factory=list)
+
+
+class SimulationReport(BaseModel):
+    """Result of simulating the submitted sources with an automatic stimulus.
+
+    ``stimulus="auto"`` is a promise: the waveform comes from a testbench that
+    only knows ports, widths and the inferred clock/reset/enable. It is not a
+    specification of the design and it does not prove the design correct.
+    """
+
+    tool: str = "iverilog"
+    version: str | None = None
+    available: bool = False
+    status: Literal["ok", "unavailable", "error"] = "unavailable"
+    message: str | None = None
+    sandboxed: bool = False
+    module: str | None = None
+    clock: str | None = None
+    reset: str | None = None
+    enable: str | None = None
+    period_ns: int = 10
+    reset_cycles: int = 2
+    seed: int = 1
+    stimulus: str = "auto"
+    simulated_ns: int = 0
+    sample_times_ns: list[int] = Field(default_factory=list)
+    signals: list[WaveSignal] = Field(default_factory=list)
+    testbench: str | None = Field(
+        default=None, description="Generated testbench, truncated for display."
+    )
     diagnostics: list[Diagnostic] = Field(default_factory=list)
 
 

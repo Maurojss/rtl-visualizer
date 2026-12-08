@@ -71,6 +71,26 @@ Inferências:
 - hierarquia: direção e largura dos pinos vêm da declaração do submódulo;
 - saída do submódulo dirige rede local (`alu_y`).
 
+## Simulação (fase A)
+
+O simulador roda o código real com um testbench gerado. O que o gerador cobre:
+
+| Item | Comportamento |
+|---|---|
+| clock | porta de clock inferida dos registradores; senão `clk`/`clock`/`ck`… |
+| reset | sincronismo e polaridade vindos do registrador; 2 ciclos ativos |
+| enable | polaridade do registrador; inativo nos ciclos 2 e 3 |
+| dados | valor pseudoaleatório por ciclo, de uma semente fixa em Python |
+| módulo sem clock | testbench ainda gera uma grade de amostragem própria |
+| saída | valor por borda de subida, com `x`/`z` preservados |
+
+O que ele **não** faz, e a interface diz:
+
+- não conhece protocolo, handshake, endereço, opcode ou memória inicial;
+- não aceita testbench do usuário (fase seguinte);
+- não modela atraso de célula nem SDF — é simulação funcional, não temporal;
+- não prova o circuito: exercita um estímulo e mostra o que aconteceu.
+
 ## Não suportado (diagnóstico explícito)
 
 | Construto | Comportamento |

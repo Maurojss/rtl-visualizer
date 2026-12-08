@@ -1,7 +1,8 @@
 # Segurança
 
-Princípio: **todo RTL enviado é hostil**. A aplicação não executa o que recebe; ela
-lê o texto e o interpreta com código próprio.
+Princípio: **todo RTL enviado é hostil**. A aplicação lê o texto com código próprio
+e, quando executa uma ferramenta externa, ela roda dentro de um container sem
+rede e sem acesso ao host.
 
 ## 1. Superfície de ataque atual
 
@@ -10,7 +11,12 @@ lê o texto e o interpreta com código próprio.
 | Lexer/parser/elaborador (Python puro) | não — apenas lê texto |
 | Upload e validação | não |
 | Frontend React | não — renderiza JSON estruturado |
-| Adaptador Yosys | bloqueado por política por padrão |
+| Adaptador Yosys | só no container; fora dele, bloqueado por política |
+| Simulador Icarus | só no container; fora dele, bloqueado por política |
+
+Verilog é Turing-completo: um `always` sem atraso entra em loop infinito e
+`$fopen`/`$system` alcançam o sistema de arquivos e o shell. Por isso a simulação
+tem a mesma fronteira da síntese, e não uma mais fraca.
 
 Isso é deliberado: sem container nesta máquina, a única forma honesta de rodar um
 sintetizador seria fora de isolamento. Então ele fica desligado.
@@ -58,6 +64,20 @@ Habilitar a síntese ali só é aceitável para RTL próprio, em máquina local.
 - erros de validação retornam código estável + mensagem, sem stack trace;
 - nome de exemplo restrito a `[A-Za-z0-9_-]` na rota `/api/examples/{name}`.
 
+### Simulação (`app/simulation/`)
+
+- imagem própria `rtlv-sim`, construída de `docker/Dockerfile.simulation`
+  (Debian 12 + Icarus Verilog), usuário 10001;
+- `podman run --rm --network none --read-only --cap-drop ALL
+  --security-opt no-new-privileges --pids-limit 64 --memory 256m`,
+  fontes `ro`, só `out/` gravável, `tmpfs` em `/tmp`;
+- o script executado dentro do container é gerado pela aplicação e não contém
+  entrada do usuário — nomes de arquivo são `srcN.sv`/`tb.sv`;
+- o VCD é checado por tamanho (8 MiB) **antes** de ser lido e parseado;
+- timeout de 25 s no host, além do timeout da rota;
+- fallback local (`RTLV_ALLOW_UNSANDBOXED_SIMULATION=1`) reservado a toolbox
+  confiável, exatamente como na síntese.
+
 ### Limites de recurso
 
 200 módulos, 20 000 linhas, 32 arquivos, timeout de análise de 20 s. Profundidade de
@@ -68,7 +88,8 @@ recursão do parser é finita; `RecursionError` vira diagnóstico `SV1009`.
 | Risco | Estado | Mitigação planejada |
 |---|---|---|
 | DoS por entrada patológica (parser quadrático) | parcial — limites de tamanho/aninhamento | fuzz contínuo e orçamento de tokens |
-| Execução de EDA sem sandbox | **resolvido no host**: podman com rede desligada, rootfs read-only, sem caps | validar a imagem em CI e fixar o digest |
+| Execução de EDA sem sandbox | **resolvido no host**: podman com rede desligada, rootfs read-only, sem caps | validar as imagens em CI e fixar o digest |
+| Simulação com loop infinito | timeout de 25 s + `--pids-limit` + memória limitada | orçamento de eventos por simulação |
 | Ausência de autenticação | aceitável em uso local | token de sessão para deploy multiusuário |
 | Rate limit em memória | por processo | Redis/limiter de borda |
 | Dependências vulneráveis | não auditado nesta sessão | `pip-audit`, `npm audit`, SBOM em CI |
@@ -84,7 +105,8 @@ Nenhum desses riscos é mascarado na interface: o relatório declara o que não 
 3. Não concatene string em comando; use lista de argumentos.
 4. Não devolva stack trace ao cliente.
 5. Não adicione dependência sem justificativa e versão fixada.
-6. Não habilite síntese sem isolamento.
+6. Não habilite síntese nem simulação sem isolamento.
+7. Nunca interpole entrada do usuário em script executado no container.
 
 ## 5. Verificação
 

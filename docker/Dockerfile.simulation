@@ -1,0 +1,22 @@
+# Sandbox image for behavioural simulation: Icarus Verilog only.
+#
+# Build:
+#   podman build -t rtlv-sim:0.1 -f docker/Dockerfile.simulation docker/
+# Run (the adapter does this):
+#   podman run --rm --network none --read-only --cap-drop ALL \
+#     --security-opt no-new-privileges --pids-limit 64 --memory 256m \
+#     -v <work>/src:/work/src:ro -v <work>/out:/work/out:rw \
+#     rtlv-sim:0.1 /bin/sh /work/src/run.sh
+FROM debian:12-slim
+
+ENV DEBIAN_FRONTEND=noninteractive
+
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends iverilog \
+ && rm -rf /var/lib/apt/lists/* /var/cache/apt
+
+RUN useradd --uid 10001 --create-home --shell /usr/sbin/nologin runner
+
+USER 10001:10001
+WORKDIR /work
+CMD ["/bin/sh"]

@@ -32,14 +32,19 @@ Faz:
   conexões bit a bit e proveniência marcada, para comparar as duas visões;
 - **confronta automaticamente** as duas visões: portas, bits de FF/latch,
   larguras de registrador e instâncias; divergência vira diagnóstico, não
-  silêncio.
+  silêncio;
+- **simula** o código com o Icarus Verilog num container isolado, usando um
+  testbench automático (clock, reset e estímulo determinístico), e mostra os
+  valores por borda de clock.
 
 Não faz (ainda), e o produto diz isso na interface:
 
 - não sintetiza sem um sintetizador instalado — o relatório de síntese aparece como
   `unavailable`, com o motivo;
 - não estima área, LUTs ou frequência;
-- não executa código do usuário;
+- não executa código do usuário fora de um container: síntese e simulação rodam
+  em sandbox sem rede, com rootfs read-only e sem capabilities; sem ele, o
+  recurso aparece como `unavailable`, com o motivo;
 - não suporta `generate`, `function`/`task`, `interface`, `package` ou `struct`
   (o parser devolve diagnóstico, não silêncio).
 
@@ -118,6 +123,25 @@ E a aba que prova que as duas visões concordam:
 
 ![comparação RTL × netlist](docs/screenshots/mux-crosscheck.png)
 
+### Simulação: comportamento, não só estrutura
+
+O botão **Simular** (aba *Simulação*) roda o Icarus Verilog dentro do container
+`rtlv-sim`, com um testbench gerado a partir das portas e do clock/reset/enable
+que o elaborador inferiu. O estímulo é explícito: 10 ns de clock, 2 ciclos de
+reset, 24 ciclos de dados pseudoaleatórios a partir de uma semente fixa — o
+mesmo código e a mesma semente produzem a mesma onda.
+
+![valores por borda de clock](docs/screenshots/mux-simulation.png)
+
+No contador a onda fica mais útil ainda: dois ciclos de reset com `count = 0`,
+depois `1, 2, 3, …` a cada borda — o que o esquemático sozinho não mostra.
+
+![contador com reset e contagem](docs/screenshots/counter-simulation.png)
+
+Isso é comportamento real, não uma previsão do elaborador. Também não é prova de
+correção: o testbench automático não conhece o protocolo do seu circuito. O
+testbench gerado fica visível e copiável na própria aba.
+
 Na visão RTL o elaborador próprio infere um bloco `mux` com as três entradas e
 uma saída; na visão netlist o Yosys devolve a célula `$mux` real. As duas têm
 5 nós e 4 conexões — sem flip-flops, porque um mux é puramente combinacional.
@@ -145,8 +169,8 @@ cd frontend && npm run test
 cd frontend && npm run typecheck && npm run build
 ```
 
-Estado atual: **92 testes de backend** no host (sandbox podman) — na toolbox,
-91 passam e o teste de sandbox é pulado, porque não há podman dentro do
+Estado atual: **118 testes de backend** no host (sandbox podman) — na toolbox,
+117 passam e o teste de sandbox é pulado, porque não há podman dentro do
 container — e **8 testes de frontend** passando.
 
 ---

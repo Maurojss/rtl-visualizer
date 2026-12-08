@@ -27,7 +27,12 @@ curl -s http://127.0.0.1:8000/api/health
                     "image": "rtlv-yosys:0.1", "image_present": true,
                     "ready": true }
     },
-    "slang": { "tool": "slang", "available": true, "version": "12.2.0" }
+    "slang": { "tool": "slang", "available": true, "version": "12.2.0" },
+    "simulation": {
+      "tool": "iverilog", "available": true, "podman": true,
+      "image": "rtlv-sim:0.1", "image_present": true,
+      "local_binary": null, "unsandboxed_allowed": false
+    }
   }
 }
 ```
@@ -68,7 +73,7 @@ Resposta 200 — trecho:
 
 ```json
 {
-  "ir_version": "1.2.0",
+  "ir_version": "1.3.0",
   "project": { "name": "counter-demo", "top_module": "counter", "files": ["counter.sv"] },
   "modules": [{
     "name": "counter",
@@ -142,6 +147,31 @@ requisição foi processada e o resultado traz `diagnostics` com severidade
 - precisa conter `module`/`package`/`interface` no início de linha;
 - nome de arquivo sem componentes de diretório.
 
+## POST /api/simulate
+
+Simula as fontes com **estímulo automático** e devolve a onda como
+`SimulationReport` (VCD já convertido para `changes` por sinal).
+
+```bash
+curl -s -F "files=@examples/mux/mux.sv" \
+     -F "cycles=24" -F "seed=1" \
+     http://127.0.0.1:8000/api/simulate | python3 -m json.tool
+```
+
+| Campo | Padrão | Regra |
+|---|---|---|
+| `files` | — | mesmas regras de upload do `/api/analyze` |
+| `top_module` | inferido | precisa existir |
+| `cycles` | 24 | 2–128 |
+| `seed` | 1 | 0–2³¹−1 |
+| `project_name` | `untitled` | truncado e sanitizado |
+
+Resposta: `status` `ok | unavailable | error`, `sample_times_ns`, `signals[]`
+com `changes[]` (`t`, `bits`, `hex`), `testbench` gerado e `diagnostics`.
+`unavailable` quando não há Icarus nem a imagem `rtlv-sim`; o motivo vem em
+`message`. Efeitos colaterais: nenhum — o simulador roda num container sem rede,
+com rootfs read-only, e o dump é limitado em bytes antes de ser lido.
+
 ## CORS
 
 Origens permitidas: `RTLV_CORS_ORIGINS` (padrão
@@ -162,3 +192,8 @@ Origens permitidas: `RTLV_CORS_ORIGINS` (padrão
 | `RTLV_ANALYSIS_TIMEOUT` | segundos |
 | `RTLV_YOSYS_BIN` | caminho explícito do yosys |
 | `RTLV_ALLOW_UNSANDBOXED_SYNTHESIS` | `1` habilita yosys fora de container |
+| `RTLV_ALLOW_UNSANDBOXED_SIMULATION` | `1` habilita Icarus fora de container |
+| `RTLV_IVERILOG_BIN` | caminho explícito do iverilog |
+| `RTLV_SIM_IMAGE` | imagem do sandbox de simulação (`rtlv-sim:0.1`) |
+| `RTLV_SIM_TIMEOUT` | segundos para a simulação isolada |
+| `RTLV_MAX_VCD_BYTES` | teto do dump antes de parsear (8 MiB) |

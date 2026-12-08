@@ -26,6 +26,8 @@ def test_health_reports_limits_and_tool_availability():
     assert body["limits"]["max_files"] >= 1
     assert "yosys" in body["tools"]
     assert isinstance(body["tools"]["yosys"]["available"], bool)
+    assert "simulation" in body["tools"]
+    assert isinstance(body["tools"]["simulation"]["available"], bool)
     assert "slang" in body["tools"]
     assert isinstance(body["tools"]["slang"]["available"], bool)
     assert "sandbox" in body["tools"]["yosys"]
@@ -141,3 +143,33 @@ def test_allowed_extensions_are_accepted(name: str):
     body = b"module m (input logic a, output logic y); assign y = a; endmodule\n"
     r = client.post("/api/analyze", files={"files": (name, body, "text/plain")})
     assert r.status_code == 200
+
+
+def test_simulate_rejects_out_of_range_cycles():
+    r = client.post(
+        "/api/simulate",
+        files={"files": ("counter.sv", counter_bytes(), "text/plain")},
+        data={"cycles": "100000"},
+    )
+    assert r.status_code == 422
+
+
+def test_simulate_returns_a_trace_or_an_honest_unavailable():
+    r = client.post(
+        "/api/simulate",
+        files={"files": ("mux.sv", (EXAMPLES / "mux" / "mux.sv").read_bytes(), "text/plain")},
+        data={"cycles": "8", "seed": "3", "project_name": "mux-sim"},
+    )
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["status"] in {"ok", "unavailable"}
+    assert body["tool"] == "iverilog"
+    if body["status"] == "ok":
+        assert body["stimulus"] == "auto"
+        assert body["seed"] == 3
+        assert len(body["sample_times_ns"]) >= 8
+        names = {s["name"] for s in body["signals"]}
+        assert {"a", "b", "sel", "y"} <= names
+        assert body["testbench"].startswith("`timescale")
+    else:
+        assert body["message"]

@@ -26,8 +26,22 @@ O `$HOME` é compartilhado: o repositório é o mesmo arquivo nos dois lados.
    `backend/requirements.txt` agora usa faixas (`>=x,<y`) que resolvem nos dois
    interpretadores. Para reprodutibilidade, congele depois de instalar:
    `pip freeze > requirements.lock.txt`.
-3. **Nada mais.** Parser, elaborador, IR, API e frontend são idênticos. A
-   suíte passa nos dois lados (55 testes em cada).
+3. **Simulação.** A toolbox tem Icarus 13; o host não tem. Com
+   `RTLV_ALLOW_UNSANDBOXED_SIMULATION=1` a toolbox simula direto; no host o
+   caminho é a imagem `rtlv-sim` (Icarus 11 do Debian 12). As duas produzem a
+   mesma onda para o mesmo código e a mesma seed.
+4. **Nada mais.** Parser, elaborador, IR, API e frontend são idênticos. A
+   suíte passa nos dois lados.
+
+## Imagens de sandbox
+
+| Imagem | Dockerfile | Conteúdo | Verificação |
+|---|---|---|---|
+| `rtlv-yosys:0.1` | `docker/Dockerfile.sandbox` | Yosys 0.23 | `./scripts/sandbox-check.sh` |
+| `rtlv-sim:0.1` | `docker/Dockerfile.simulation` | Icarus 11.0 | `./scripts/simulation-check.sh` |
+
+Nenhuma das duas tem rede, shell de login ou usuário root em execução. As duas
+são construídas localmente e ainda não têm digest fixado.
 
 ## Toolbox NÃO é sandbox de segurança
 

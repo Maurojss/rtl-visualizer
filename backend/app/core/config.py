@@ -48,5 +48,16 @@ class Settings:
         os.getenv("RTLV_ANALYSIS_TIMEOUT", "20")
     )
 
+    # --- simulation ------------------------------------------------------- #
+    iverilog_binary: str | None = os.getenv("RTLV_IVERILOG_BIN") or None
+    # Same rule as synthesis: executing a simulator on untrusted RTL without a
+    # container is opt-in, for a trusted local toolbox.
+    allow_unsandboxed_simulation: bool = (
+        os.getenv("RTLV_ALLOW_UNSANDBOXED_SIMULATION", "0") == "1"
+    )
+    simulation_image: str = os.getenv("RTLV_SIM_IMAGE", "rtlv-sim:0.1")
+    simulation_timeout_seconds: float = float(os.getenv("RTLV_SIM_TIMEOUT", "25"))
+    max_vcd_bytes: int = int(os.getenv("RTLV_MAX_VCD_BYTES", 8 * 1024 * 1024))
+
 
 settings = Settings()
