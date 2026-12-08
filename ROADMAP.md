@@ -47,6 +47,7 @@ Marco: alternar entre banco de 4 bits e quatro flip-flops no `counter`.
 - [x] estatísticas lidas do `netlist.json`, largura em bits
 - [x] parser de netlist → IR (`kind="instance"`/células)
 - [x] comparação RTL × netlist na UI (seletor RTL / netlist, proveniência marcada)
+- [x] diff estrutural automático RTL × netlist com diagnósticos `SV3001`–`SV3004`
 - [x] execução em sandbox de container (podman, rede desligada, rootfs read-only)
 - [x] segunda opinião de frontend independente (slang/pyslang)
 

@@ -29,6 +29,7 @@ export default function Workspace() {
   const modules = useDeskStore(modulesForView)
   const setModule = useDeskStore((s) => s.setModule)
   const setView = useDeskStore((s) => s.setView)
+  const setTab = useDeskStore((s) => s.setTab)
   const clear = useDeskStore((s) => s.clear)
 
   if (!result) return null
@@ -37,6 +38,7 @@ export default function Workspace() {
   const warnings = result.diagnostics.filter((d) => d.severity === 'warning').length
   const syn = result.synthesis
   const check = result.independent_check
+  const crosscheck = result.crosscheck
 
   return (
     <div className="flex h-screen flex-col overflow-hidden bg-[#070c18]">
@@ -130,6 +132,23 @@ export default function Workspace() {
             >
               {check.tool}: {check.status}
             </span>
+          )}
+          {crosscheck && (
+            <button
+              onClick={() => setTab('crosscheck')}
+              title={crosscheck.summary}
+              className={`rounded border px-2 py-0.5 ${
+                crosscheck.status === 'ok'
+                  ? 'border-emerald-500/40 text-emerald-300'
+                  : crosscheck.status === 'mismatch'
+                    ? 'border-rose-500/50 bg-rose-500/10 text-rose-200'
+                    : crosscheck.status === 'partial'
+                      ? 'border-amber-500/40 bg-amber-500/10 text-amber-200'
+                      : 'border-slate-700 text-slate-400'
+              }`}
+            >
+              RTL×net: {crosscheck.status}
+            </button>
           )}
           <button
             onClick={() => exportJson(result, result.project.name)}

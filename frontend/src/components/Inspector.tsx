@@ -1,4 +1,4 @@
-import type { Diagnostic } from '../types/ir'
+import type { CrossCheckItem, Diagnostic } from '../types/ir'
 import { currentModule, useDeskStore, type InspectorTab } from '../store/useDeskStore'
 
 const TABS: { id: InspectorTab; label: string }[] = [
@@ -8,6 +8,7 @@ const TABS: { id: InspectorTab; label: string }[] = [
   { id: 'source', label: 'Código' },
   { id: 'diagnostics', label: 'Diagnósticos' },
   { id: 'stats', label: 'Relatório' },
+  { id: 'crosscheck', label: 'RTL × netlist' },
 ]
 
 function severityClass(severity: string): string {
@@ -311,6 +312,137 @@ function Diagnostics() {
   )
 }
 
+const CROSSCHECK_STYLE: Record<string, string> = {
+  ok: 'border-emerald-500/40 bg-emerald-500/10 text-emerald-300',
+  mismatch: 'border-rose-500/50 bg-rose-500/10 text-rose-200',
+  partial: 'border-amber-500/40 bg-amber-500/10 text-amber-200',
+  unavailable: 'border-slate-700 bg-slate-900/60 text-slate-400',
+}
+
+const ITEM_SYMBOL: Record<CrossCheckItem['status'], string> = {
+  ok: '✓',
+  mismatch: '≠',
+  info: 'i',
+  skipped: '–',
+}
+
+const ITEM_COLOR: Record<CrossCheckItem['status'], string> = {
+  ok: 'text-emerald-400',
+  mismatch: 'text-rose-400',
+  info: 'text-sky-400',
+  skipped: 'text-slate-500',
+}
+
+function CrossCheck() {
+  const result = useDeskStore((s) => s.result)
+  const check = result?.crosscheck
+  if (!check) {
+    return (
+      <div className="p-4 text-xs text-slate-400">
+        Comparação não executada. Ela existe quando a análise roda com síntese
+        disponível.
+      </div>
+    )
+  }
+
+  const groups = new Map<string, CrossCheckItem[]>()
+  for (const item of check.items) {
+    const list = groups.get(item.module) ?? []
+    list.push(item)
+    groups.set(item.module, list)
+  }
+
+  return (
+    <div className="overflow-auto p-3">
+      <div className="mb-3 flex flex-wrap items-center gap-2">
+        <span
+          className={`rounded border px-2 py-0.5 font-mono text-[10px] uppercase tracking-wider ${
+            CROSSCHECK_STYLE[check.status] ?? CROSSCHECK_STYLE.unavailable
+          }`}
+        >
+          comparação: {check.status}
+        </span>
+        <span className="text-[11px] text-slate-300">{check.summary}</span>
+      </div>
+
+      {check.status === 'unavailable' ? (
+        <div className="rounded border border-slate-800 bg-slate-950/70 px-3 py-2 text-[11px] text-slate-400">
+          Sem netlist para comparar. O restante do relatório continua válido.
+        </div>
+      ) : (
+        <div className="space-y-4">
+          {[...groups.entries()].map(([module, items]) => (
+            <section key={module}>
+              <h3 className="mb-1 font-mono text-[10px] uppercase tracking-wider text-slate-400">
+                módulo {module}
+              </h3>
+              <div className="grid grid-cols-[1fr_92px_92px_20px] gap-2 border-b border-slate-700 pb-1 font-mono text-[9px] uppercase tracking-wider text-slate-500">
+                <span>invariante</span>
+                <span className="text-right">RTL</span>
+                <span className="text-right">netlist</span>
+                <span />
+              </div>
+              {items.map((item) => (
+                <div
+                  key={`${module}.${item.check}`}
+                  className="border-b border-slate-800/60 py-1.5"
+                >
+                  <div className="grid grid-cols-[1fr_92px_92px_20px] items-baseline gap-2">
+                    <span className="text-[11px] text-slate-300">{item.label}</span>
+                    <span className="text-right font-mono text-[11px] text-cyan-200">
+                      {item.rtl ?? '—'}
+                    </span>
+                    <span className="text-right font-mono text-[11px] text-amber-200">
+                      {item.netlist ?? '—'}
+                    </span>
+                    <span
+                      className={`text-center font-mono text-xs ${ITEM_COLOR[item.status]}`}
+                      title={item.status}
+                    >
+                      {ITEM_SYMBOL[item.status]}
+                    </span>
+                  </div>
+                  {item.detail && (
+                    <div className="mt-0.5 whitespace-pre-wrap text-[10px] leading-snug text-slate-500">
+                      {item.detail}
+                    </div>
+                  )}
+                </div>
+              ))}
+            </section>
+          ))}
+        </div>
+      )}
+
+      {check.diagnostics.length > 0 && (
+        <div className="mt-4">
+          <h3 className="mb-1 font-mono text-[10px] uppercase tracking-wider text-rose-300">
+            divergências
+          </h3>
+          <ul className="space-y-1">
+            {check.diagnostics.map((d, index) => (
+              <li
+                key={`${d.code}.${index}`}
+                className="rounded border border-rose-500/40 bg-rose-500/5 px-2 py-1 text-[10px] text-rose-100"
+              >
+                <span className="font-mono opacity-70">{d.code}</span>{' '}
+                {d.message}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      <p className="mt-4 text-[10px] leading-relaxed text-slate-500">
+        Checagens estritas: presença do módulo, portas (nome/direção/largura),
+        bits de flip-flop e latch, larguras de registrador e instâncias. Muxes
+        aparecem apenas como informação: o Yosys pode absorver um mux de enable
+        ou fundir muxes equivalentes sem que isso seja um erro.
+      </p>
+    </div>
+  )
+}
+
 function Stats() {
   const result = useDeskStore((s) => s.result)
   const module = useDeskStore(currentModule)
@@ -450,6 +582,7 @@ export default function Inspector() {
         {tab === 'source' && <Source />}
         {tab === 'diagnostics' && <Diagnostics />}
         {tab === 'stats' && <Stats />}
+        {tab === 'crosscheck' && <CrossCheck />}
       </div>
     </div>
   )

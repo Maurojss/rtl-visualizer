@@ -68,7 +68,7 @@ Resposta 200 — trecho:
 
 ```json
 {
-  "ir_version": "1.1.0",
+  "ir_version": "1.2.0",
   "project": { "name": "counter-demo", "top_module": "counter", "files": ["counter.sv"] },
   "modules": [{
     "name": "counter",
@@ -89,7 +89,18 @@ Resposta 200 — trecho:
                                 "connections": [ ... ], "registers": [ ... ] } ],
                  "netlist_diagnostics": [] },
   "independent_check": { "tool": "slang", "version": "12.2.0",
-                          "status": "ok", "diagnostics": [] }
+                          "status": "ok", "diagnostics": [] },
+  "crosscheck": {
+    "status": "ok",
+    "summary": "1 module(s) compared against the Yosys netlist, 0 divergence(s)",
+    "compared_modules": 1, "skipped_modules": 0,
+    "items": [
+      { "module": "counter", "check": "flip_flops",
+        "label": "Flip-flops (bits)", "rtl": "4", "netlist": "4",
+        "status": "ok", "detail": null }
+    ],
+    "diagnostics": []
+  }
 }
 ```
 
@@ -99,6 +110,11 @@ para o mesmo IR dos módulos elaborados. Todos os componentes e conexões trazem
 3000 células, o campo volta vazio e `netlist_diagnostics` traz `SV1202` (as
 estatísticas continuam válidas). `SV1200`/`SV1201` indicam módulo/célula que não
 pôde ser desenhado, nunca um palpite.
+
+`crosscheck` compara a elaboração RTL com a netlist sintetizada. Divergência de
+portas, bits de FF/latch, larguras de registrador ou instâncias gera `SV3001`–
+`SV3004` em `diagnostics` (e também em `AnalysisResult.diagnostics`). Muxes são
+informativos. Sem síntese, `status="unavailable"` — nunca um “ok” inventado.
 
 ### Erros
 

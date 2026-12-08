@@ -1,4 +1,4 @@
-# Modelo de dados — IR v1.1.0
+# Modelo de dados — IR v1.2.0
 
 Contrato entre análise, API e interface. Implementado em
 `backend/app/models/ir.py`. Versão reportada em `AnalysisResult.ir_version`.
@@ -7,13 +7,14 @@ Contrato entre análise, API e interface. Implementado em
 
 ```json
 {
-  "ir_version": "1.1.0",
+  "ir_version": "1.2.0",
   "project": { "name": "counter", "top_module": "counter", "files": ["counter.sv"] },
   "modules": [ ... ],
   "diagnostics": [ ... ],
   "rtl_stats": { ... },
   "synthesis": { ... },
-  "independent_check": { ... }
+  "independent_check": { ... },
+  "crosscheck": { ... }
 }
 ```
 
@@ -173,6 +174,10 @@ Códigos atuais:
 | `SV2015` | registrador dirigido por mais de um bloco |
 | `SV2016` | conexão de instância não suportada |
 | `SV2017` | porta `inout` não suportada |
+| `SV3001` | portas divergem entre RTL e netlist |
+| `SV3002` | bits de flip-flop ou latch divergem |
+| `SV3003` | larguras de registrador divergem |
+| `SV3004` | contagem de instâncias diverge |
 | `SV2101` | módulo duplicado |
 | `SV2102` | top module pedido não existe |
 | `SV2103` | múltiplos candidatos a top |
@@ -188,6 +193,41 @@ Códigos atuais:
 ```
 
 `flip_flops` e `latches` contam **bits**, não instâncias.
+
+## 10. Comparação RTL × netlist
+
+```json
+{
+  "status": "ok",
+  "summary": "1 module(s) compared against the Yosys netlist, 0 divergence(s)",
+  "compared_modules": 1,
+  "skipped_modules": 0,
+  "items": [
+    {
+      "module": "counter", "check": "ports",
+      "label": "Portas (nome, direção, largura)",
+      "rtl": "3 porta(s)", "netlist": "3 porta(s)",
+      "status": "ok", "detail": null
+    }
+  ],
+  "diagnostics": []
+}
+```
+
+`status`: `ok | mismatch | partial | unavailable`. `items[].status`:
+`ok | mismatch | info | skipped`.
+
+Checagens **estritas** (uma divergência vira diagnóstico `SV3001`–`SV3004`):
+
+- presença do módulo topo na netlist (módulos parametrizados são casados pelo
+  nome-base, ex. `alu` ↔ `$paramod\alu\...`);
+- portas: nome, direção e largura;
+- bits de flip-flop e de latch;
+- larguras de registrador (nomes não são estáveis após otimização);
+- número de instâncias de submódulo.
+
+**Informativas**, nunca tratadas como bug: contagem de muxes. O Yosys pode
+absorver o mux de enable dentro de um `$dffe` ou fundir muxes equivalentes.
 
 ## 9. Compatibilidade
 

@@ -8,6 +8,9 @@ Formato: `[P]` prioridade (1 maior), `[área]`. Tarefa só fecha com evidência.
       CI (hoje é tag local `0.1`, Yosys 0.23 do Debian 12).
 - [x] `[P1][netlist]` Converter o `netlist.json` do Yosys em IR
       (`provenance="synthesis"`) e exibir a netlist no canvas. Evidência: teste
+- [x] `[P1][netlist]` diff estrutural RTL × netlist com diagnósticos
+      `SV3001`–`SV3004` e aba própria. Evidência:
+      `tests/test_crosscheck.py` (7 exemplos reais).
       comparando células `$adff`/`$add` com a contagem de `synthesis.stats`.
 - [ ] `[P1][parser]` Suporte a `generate for` (desdobramento com limite explícito).
       Evidência: teste com 4 instâncias e largura correta.

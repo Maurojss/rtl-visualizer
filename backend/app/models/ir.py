@@ -18,7 +18,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field, model_validator
 
-IR_VERSION = "1.1.0"
+IR_VERSION = "1.2.0"
 
 
 # --------------------------------------------------------------------------- #
@@ -268,6 +268,29 @@ class IndependentCheck(BaseModel):
     diagnostics: list[Diagnostic] = Field(default_factory=list)
 
 
+class CrossCheckItem(BaseModel):
+    """One invariant compared between the RTL elaboration and the netlist."""
+
+    module: str
+    check: str
+    label: str
+    rtl: str | None = None
+    netlist: str | None = None
+    status: Literal["ok", "mismatch", "info", "skipped"] = "ok"
+    detail: str | None = None
+
+
+class NetlistCrossCheck(BaseModel):
+    """Result of comparing our elaborator against the synthesized netlist."""
+
+    status: Literal["ok", "mismatch", "partial", "unavailable"] = "unavailable"
+    summary: str = ""
+    compared_modules: int = 0
+    skipped_modules: int = 0
+    items: list[CrossCheckItem] = Field(default_factory=list)
+    diagnostics: list[Diagnostic] = Field(default_factory=list)
+
+
 class ProjectMeta(BaseModel):
     name: str
     top_module: str | None = None
@@ -291,4 +314,11 @@ class AnalysisResult(BaseModel):
     independent_check: IndependentCheck | None = Field(
         default=None,
         description="Second opinion from an independent frontend (slang), if installed.",
+    )
+    crosscheck: NetlistCrossCheck | None = Field(
+        default=None,
+        description=(
+            "Structural comparison between the RTL elaboration and the "
+            "synthesized netlist. None when synthesis was not requested."
+        ),
     )

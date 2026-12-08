@@ -38,6 +38,8 @@ upload (multipart)
    ├─ analyzers/engine.py     orquestra arquivos, duplicatas, top module,
    │                          estatísticas RTL, limites
    │
+   ├─ analyzers/crosscheck.py RTL × netlist: portas, FFs, larguras, instâncias
+   │
    ├─ synthesis/yosys.py      opcional; se ausente ou bloqueado → unavailable
    │                          · prefere o sandbox podman
    ├─ synthesis/sandbox.py    container descartável (sem rede, rootfs ro)

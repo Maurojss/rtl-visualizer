@@ -29,7 +29,10 @@ Faz:
 - quando a imagem de sandbox existe, roda o Yosys **dentro de um container**
   (`--network none`, rootfs read-only, sem capabilities) e reporta a netlist real;
 - alterna o canvas entre o **RTL elaborado** e a **netlist sintetizada**, com
-  conexões bit a bit e proveniência marcada, para comparar as duas visões.
+  conexões bit a bit e proveniência marcada, para comparar as duas visões;
+- **confronta automaticamente** as duas visões: portas, bits de FF/latch,
+  larguras de registrador e instâncias; divergência vira diagnóstico, não
+  silêncio.
 
 Não faz (ainda), e o produto diz isso na interface:
 
@@ -111,6 +114,10 @@ O mesmo circuito nas duas visões do produto:
 |---|---|
 | ![mux no canvas RTL](docs/screenshots/mux-rtl.png) | ![mux na netlist](docs/screenshots/mux-netlist.png) |
 
+E a aba que prova que as duas visões concordam:
+
+![comparação RTL × netlist](docs/screenshots/mux-crosscheck.png)
+
 Na visão RTL o elaborador próprio infere um bloco `mux` com as três entradas e
 uma saída; na visão netlist o Yosys devolve a célula `$mux` real. As duas têm
 5 nós e 4 conexões — sem flip-flops, porque um mux é puramente combinacional.
@@ -138,8 +145,8 @@ cd frontend && npm run test
 cd frontend && npm run typecheck && npm run build
 ```
 
-Estado atual: **78 testes de backend** no host (sandbox podman) — na toolbox,
-77 passam e o teste de sandbox é pulado, porque não há podman dentro do
+Estado atual: **92 testes de backend** no host (sandbox podman) — na toolbox,
+91 passam e o teste de sandbox é pulado, porque não há podman dentro do
 container — e **8 testes de frontend** passando.
 
 ---

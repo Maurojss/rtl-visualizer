@@ -10,6 +10,7 @@ export type InspectorTab =
   | 'source'
   | 'diagnostics'
   | 'stats'
+  | 'crosscheck'
 
 interface SourceDoc {
   name: string

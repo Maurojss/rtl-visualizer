@@ -126,6 +126,27 @@ export interface SynthesisReport {
   netlist_diagnostics?: Diagnostic[]
 }
 
+export type CrossCheckStatus = 'ok' | 'mismatch' | 'partial' | 'unavailable'
+
+export interface CrossCheckItem {
+  module: string
+  check: string
+  label: string
+  rtl?: string | null
+  netlist?: string | null
+  status: 'ok' | 'mismatch' | 'info' | 'skipped'
+  detail?: string | null
+}
+
+export interface NetlistCrossCheck {
+  status: CrossCheckStatus
+  summary: string
+  compared_modules: number
+  skipped_modules: number
+  items: CrossCheckItem[]
+  diagnostics: Diagnostic[]
+}
+
 export interface IndependentCheck {
   tool: string
   version?: string | null
@@ -148,6 +169,7 @@ export interface AnalysisResult {
   rtl_stats: Stats
   synthesis?: SynthesisReport | null
   independent_check?: IndependentCheck | null
+  crosscheck?: NetlistCrossCheck | null
 }
 
 export interface HealthInfo {

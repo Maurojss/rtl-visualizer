@@ -6,8 +6,8 @@ Data da verificação: 2026-12-07. Máquina: Linux, Python 3.11.2, Node 26.13.1.
 
 | Verificação | Comando | Resultado |
 |---|---|---|
-| Testes backend (host, sandbox podman) | `cd backend && .venv/bin/python -m pytest -q` | **78 passed** |
-| Testes backend (toolbox, Yosys 0.66) | `toolbox run ... .venv-tb/bin/python -m pytest -q` | **77 passed, 1 skipped** (sem podman dentro do container) |
+| Testes backend (host, sandbox podman) | `cd backend && .venv/bin/python -m pytest -q` | **92 passed** |
+| Testes backend (toolbox, Yosys 0.66) | `toolbox run ... .venv-tb/bin/python -m pytest -q` | **91 passed, 1 skipped** (sem podman dentro do container) |
 | Tipos frontend | `cd frontend && npm run typecheck` | sem erros |
 | Testes frontend | `cd frontend && npm run test` | **8 passed** |
 | Build produção | `cd frontend && npx vite build` | `dist/` gerado, 384 kB JS |
@@ -35,6 +35,7 @@ Data da verificação: 2026-12-07. Máquina: Linux, Python 3.11.2, Node 26.13.1.
 | Síntese real | pronto | Yosys 0.66 (toolbox) e 0.23 (sandbox podman); FF RTL = FF síntese |
 | Verificação por frontend independente | pronto | `pyslang` 12.2; `tests/test_slang_crosscheck.py` |
 | Netlist → IR (`kind="instance"`) | pronto | `app/synthesis/netlist.py`; aba **netlist** no canvas; testes em `test_synthesis.py` |
+| Diff RTL × netlist | pronto | `app/analyzers/crosscheck.py`; `SV3001`–`SV3004`; 7 exemplos `ok` em `test_crosscheck.py` |
 | Sandbox de execução | validado | podman rootless, rede desligada, rootfs read-only |
 | Simulação/timing | não iniciado | — |
 | Mapeamento tecnológico | não iniciado | — |
@@ -42,7 +43,7 @@ Data da verificação: 2026-12-07. Máquina: Linux, Python 3.11.2, Node 26.13.1.
 
 ## O que a UI diz ao usuário
 
-- selos `yosys`, `slang` e `síntese: ok · sandbox` no dashboard/workspace;
+- selos `yosys`, `slang`, `síntese: ok · sandbox` e `RTL×net: ok` no dashboard/workspace;
 - selo `síntese: unavailable` no workspace;
 - painel de relatório com o motivo textual, não um número falso;
 - diagnósticos com arquivo e linha.
@@ -59,6 +60,7 @@ Data da verificação: 2026-12-07. Máquina: Linux, Python 3.11.2, Node 26.13.1.
 
 ## Próximo passo recomendado
 
-Consumir o `netlist.json` que o Yosys já produz e exibi-lo como IR
-(`provenance="synthesis"`), permitindo comparar lado a lado a estrutura RTL e a
-netlist mapeada no mesmo canvas.
+Split view RTL | netlist com seleção sincronizada e destaque de net, seguido de
+layout em camadas (ELK/dagre) para reduzir cruzamentos e rótulos sobrepostos.
+O diff estrutural já garante que as duas visões concordam antes de mostrá-las
+lado a lado.

@@ -2,6 +2,38 @@
 
 Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), semver.
 
+## [0.4.0] — 2026-12-07
+
+### Adicionado
+
+- **Comparação estrutural RTL × netlist** (`app/analyzers/crosscheck.py`).
+  Confronta as duas visões e transforma divergência em diagnóstico:
+  - `SV3001` portas (nome, direção, largura);
+  - `SV3002` bits de flip-flop/latch;
+  - `SV3003` larguras de registrador;
+  - `SV3004` contagem de instâncias.
+  Módulos parametrizados são casados pelo nome-base (`alu` ↔
+  `$paramod\alu\...`). Muxes ficam como informação, porque o Yosys pode
+  absorver o mux de enable em `$dffe` ou fundir muxes equivalentes.
+- Campo `AnalysisResult.crosscheck` e aba **RTL × netlist** no inspetor, com
+  selo `RTL×net: ok|mismatch|partial` no cabeçalho.
+- `tests/test_crosscheck.py`: 4 testes unitários de divergência, 1 de
+  indisponibilidade, 1 de fiação do engine e os 7 exemplos válidos comparados
+  contra o Yosys real.
+
+### Alterado
+
+- IR sobe para **1.2.0** (campo aditivo, sem quebra).
+- `docs/API.md`, `docs/DATA_MODEL.md` e `docs/ARCHITECTURE.md` descrevem a
+  comparação.
+
+### Validado
+
+- Todos os 7 exemplos válidos: `crosscheck.status="ok"`, zero divergências.
+- `hierarchical`: `alu` comparado com `$paramod\alu\...`; `top` com `top`.
+- `register_enable` e `fsm`: muxes diferentes, mas fora das checagens estritas.
+- 92 testes de backend no host; 91 + 1 skipped na toolbox.
+
 ## [0.3.1] — 2026-12-07
 
 ### Adicionado

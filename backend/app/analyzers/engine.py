@@ -14,6 +14,7 @@ from ..models.ir import (
     SynthesisStats,
 )
 from ..synthesis import yosys
+from . import crosscheck as crosscheck_mod
 from . import slang_frontend
 from .elaborate import elaborate_module, module_port_widths
 from .parser import parse_file
@@ -125,6 +126,15 @@ def analyze_sources(
     # whether slang accepts the same sources and where it complains.
     independent_check = slang_frontend.check_sources(files)
 
+    # Structural diff: our elaboration vs the netlist Yosys actually produced.
+    comparison = (
+        crosscheck_mod.compare(modules_ir, synthesis, resolved_top)
+        if run_synthesis
+        else None
+    )
+    if comparison is not None:
+        diagnostics.extend(comparison.diagnostics)
+
     return AnalysisResult(
         project=ProjectMeta(
             name=project_name,
@@ -137,6 +147,7 @@ def analyze_sources(
         rtl_stats=stats,
         synthesis=synthesis,
         independent_check=independent_check,
+        crosscheck=comparison,
     )
 
 
