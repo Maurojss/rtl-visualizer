@@ -29,6 +29,8 @@ interface DeskState {
   result: AnalysisResult | null
   simulation: SimulationReport | null
   simulating: boolean
+  /** Time of the waveform cursor, in ns. Drives the live values on the canvas. */
+  cursorNs: number | null
   examples: ExampleInfo[]
   health: HealthInfo | null
   files: SourceDoc[]
@@ -44,6 +46,7 @@ interface DeskState {
   setResult: (result: AnalysisResult, files: SourceDoc[]) => void
   setSimulation: (report: SimulationReport | null) => void
   setSimulating: (simulating: boolean) => void
+  setCursorNs: (cursorNs: number | null) => void
   clear: () => void
   setExamples: (examples: ExampleInfo[]) => void
   setHealth: (health: HealthInfo) => void
@@ -61,6 +64,7 @@ export const useDeskStore = create<DeskState>((set) => ({
   result: null,
   simulation: null,
   simulating: false,
+  cursorNs: null,
   examples: [],
   health: null,
   files: [],
@@ -85,18 +89,22 @@ export const useDeskStore = create<DeskState>((set) => ({
       tab: result.modules.length ? 'properties' : 'diagnostics',
       simulation: null,
       simulating: false,
+      cursorNs: null,
       error: null,
       loading: false,
     }),
 
-  setSimulation: (simulation) => set({ simulation, simulating: false }),
+  setSimulation: (simulation) =>
+    set({ simulation, simulating: false, cursorNs: null }),
   setSimulating: (simulating) => set({ simulating }),
+  setCursorNs: (cursorNs) => set({ cursorNs }),
 
   clear: () =>
     set({
       result: null,
       simulation: null,
       simulating: false,
+      cursorNs: null,
       files: [],
       selected: null,
       moduleName: null,

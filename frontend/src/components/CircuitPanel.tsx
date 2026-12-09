@@ -1,4 +1,4 @@
-import { useMemo, useRef } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import {
   Background,
   BackgroundVariant,
@@ -13,6 +13,7 @@ import '@xyflow/react/dist/style.css'
 import { toPng } from 'html-to-image'
 import { currentModule, useDeskStore } from '../store/useDeskStore'
 import { buildGraph, NODE_WIDTH } from '../circuit/layout'
+import { inspectorHeight } from '../circuit/panel'
 import { RtlNodeView } from '../circuit/RtlNode'
 
 const nodeTypes = { rtl: RtlNodeView } as NodeTypes
@@ -32,8 +33,22 @@ function Canvas() {
   const selected = useDeskStore((s) => s.selected)
   const expanded = useDeskStore((s) => s.expandedRegisters)
   const select = useDeskStore((s) => s.select)
+  const cursorNs = useDeskStore((s) => s.cursorNs)
+  const setCursorNs = useDeskStore((s) => s.setCursorNs)
+  const setTab = useDeskStore((s) => s.setTab)
+  const simulation = useDeskStore((s) => s.simulation)
+  const live = simulation?.status === 'ok' && cursorNs !== null
+  const tab = useDeskStore((s) => s.tab)
+  const panelHeight = inspectorHeight(tab, simulation)
+
   const { fitView } = useReactFlow()
   const wrapper = useRef<HTMLDivElement>(null)
+
+  // The inspector dock resizes with the trace; refit so no node is clipped by
+  // the new boundary.
+  useEffect(() => {
+    void fitView({ padding: 0.2, duration: 200 })
+  }, [panelHeight, fitView])
 
   const graph = useMemo(
     () => (module ? buildGraph(module, expanded, selected?.id ?? null) : { nodes: [], edges: [] }),
@@ -66,6 +81,25 @@ function Canvas() {
 
   return (
     <div className="relative w-full flex-1" ref={wrapper}>
+      {live && (
+        <div className="absolute left-3 top-3 z-10 flex items-center gap-2 rounded border border-amber-500/40 bg-amber-500/10 px-2 py-1 font-mono text-[10px] text-amber-200">
+          <span className="font-semibold">t = {cursorNs} ns</span>
+          <span className="text-amber-200/60">valores da simulação</span>
+          <button
+            onClick={() => setTab('simulation')}
+            className="rounded border border-amber-500/40 px-1.5 text-amber-200/90 hover:bg-amber-500/15"
+          >
+            onda
+          </button>
+          <button
+            onClick={() => setCursorNs(null)}
+            className="rounded border border-slate-700 px-1.5 text-slate-400 hover:border-amber-500/50 hover:text-amber-200"
+          >
+            limpar
+          </button>
+        </div>
+      )}
+
       <div className="absolute right-3 top-3 z-10 flex gap-2">
         <button
           onClick={() => void fitView({ padding: 0.2, duration: 300 })}

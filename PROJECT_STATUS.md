@@ -1,20 +1,28 @@
 # PROJECT STATUS
 
-Data da verificação: 2026-12-08. Máquina: Linux, Python 3.11.2, Node 26.13.1.
+Data da verificação: 2026-12-08.
+
+Caveat de ambiente: nesta data o `podman` do host está inutilizável (runtime
+`crun` ausente após a atualização do sistema, com um container de toolbox ainda
+referenciando-o). Por isso as imagens `rtlv-yosys:0.1` e `rtlv-sim:0.1` não
+sobem, e as linhas que dependem delas aparecem como `unavailable` — com o
+motivo, não com um resultado inventado. As verificações `sandboxed=true` acima
+foram medidas em 2026-12-07, antes dessa quebra. Máquina: Linux, Python 3.11.2, Node 26.13.1.
 
 ## Evidências executadas nesta sessão
 
 | Verificação | Comando | Resultado |
 |---|---|---|
-| Testes backend (host, sandbox podman) | `cd backend && .venv/bin/python -m pytest -q` | **118 passed** |
-| Testes backend (toolbox, Yosys 0.66, Icarus 13) | `toolbox run ... .venv-tb/bin/python -m pytest -q` | **117 passed, 1 skipped** (sem podman dentro do container) |
+| Testes backend (host) | `cd backend && .venv/bin/python -m pytest -q` | **118 passed, 1 skipped** (sandbox: podman sem `crun`) |
+| Testes backend (toolbox, Yosys 0.66, Icarus 13) | `toolbox run ... .venv-tb/bin/python -m pytest -q` | **118 passed, 1 skipped** (sem podman dentro do container) |
 | Tipos frontend | `cd frontend && npm run typecheck` | sem erros |
-| Testes frontend | `cd frontend && npm run test` | **8 passed** |
+| Testes frontend | `cd frontend && npm run test` | **22 passed** |
 | Build produção | `cd frontend && npx vite build` | `dist/` gerado, 384 kB JS |
 | API viva | `curl /api/health` | `200`, `yosys.available=true`, `sandbox.ready=true`, `slang=12.2.0` |
 | Análise via HTTP | `curl -F files=@examples/counter/counter.sv /api/analyze` | `200`, `count` 4b `DFFR`, netlist Yosys de 6 componentes |
 | Exemplo mux | `curl -F files=@examples/mux/mux.sv /api/analyze` | `200`, bloco `mux` 8b, 0 FF; netlist `$mux`, 5 nós |
-| Simulação via HTTP | `curl -F files=@examples/mux/mux.sv -F cycles=10 /api/simulate` | `200`, `status=ok`, `sandboxed=true`, Icarus 11.0, 14 bordas |
+| Simulação via HTTP | `curl -F files=@examples/mux/mux.sv -F cycles=10 /api/simulate` | `status=ok`, `sandboxed=true`, Icarus 11.0, 14 bordas (medido em 2026-12-07, com podman funcionando) |
+| Simulação sem sandbox | mesmo `curl` em 2026-12-08 | `status=unavailable`, motivo: Icarus existe em `/usr/bin/iverilog` mas a política bloqueia fora de container |
 | Imagem de simulação | `podman build -f docker/Dockerfile.simulation` + `scripts/simulation-check.sh` | VCD real gerado no container isolado |
 | Proxy Vite | `curl :5173/api/health` | `200` |
 | Síntese real (toolbox) | `RTLV_ALLOW_UNSANDBOXED_SYNTHESIS=1` + Yosys 0.66 | `status=ok`, FF RTL = FF Yosys nos 4 exemplos |
@@ -40,7 +48,8 @@ Data da verificação: 2026-12-08. Máquina: Linux, Python 3.11.2, Node 26.13.1.
 | Diff RTL × netlist | pronto | `app/analyzers/crosscheck.py`; `SV3001`–`SV3004`; 7 exemplos `ok` em `test_crosscheck.py` |
 | Sandbox de execução | validado | podman rootless, rede desligada, rootfs read-only |
 | Simulação funcional (fase A) | pronto | `app/simulation/`; aba **Simulação**; `tests/test_simulation.py` |
-| Formas de onda interativas | não iniciado | valores por borda já disponíveis em `changes` |
+| Formas de onda interativas | pronto | `components/Waveform.tsx` + `circuit/wave.ts`; zoom, cursor, `←`/`→` |
+| Cursor de tempo no canvas | pronto | `liveValues` em `RtlNode`; pino sem dump fica sem valor |
 | Temporização pós-síntese | não iniciado | — |
 | Mapeamento tecnológico | não iniciado | — |
 | Exemplo mux | pronto | `examples/mux`; capturas em `docs/screenshots/` |

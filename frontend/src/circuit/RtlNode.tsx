@@ -1,4 +1,7 @@
+import { useMemo } from 'react'
 import { Handle, Position, type NodeProps, type Node } from '@xyflow/react'
+import { currentModule, useDeskStore } from '../store/useDeskStore'
+import { liveValues, type LiveValue } from './wave'
 import {
   DEFAULT_KIND_STYLE,
   KIND_STYLE,
@@ -19,6 +22,51 @@ export function RtlNodeView({ data, selected }: NodeProps<RtlNode>) {
   const ffType = String(component.props.ff_type ?? 'DFF')
   const value = component.props.value
   const submodule = component.props.module
+
+  const simulation = useDeskStore((state) => state.simulation)
+  const cursorNs = useDeskStore((state) => state.cursorNs)
+  const values = useMemo(() => liveValues(simulation, cursorNs), [simulation, cursorNs])
+  const live = values.get(component.name)
+  const module = useDeskStore(currentModule)
+  const isPort = component.kind === 'input' || component.kind === 'output'
+
+  // Pins carry the value of the net they are connected to, so the cursor lights
+  // up the whole schematic, not just the ports. A net the simulator did not
+  // dump stays blank.
+  const pinValues = useMemo(() => {
+    const map = new Map<string, LiveValue>()
+    if (!module || !values.size || isPort) return map
+    for (const conn of module.connections) {
+      const value = values.get(conn.net)
+      if (!value) continue
+      if (conn.src.component === component.id) map.set(conn.src.pin, value)
+      if (conn.dst.component === component.id) map.set(conn.dst.pin, value)
+    }
+    return map
+  }, [module, values, component.id, isPort])
+
+  const pin = (name: string, width: number, side: 'in' | 'out') => {
+    const value = pinValues.get(name)
+    return (
+      <div
+        key={name}
+        className={`flex items-baseline gap-1 ${side === 'out' ? 'justify-end' : ''}`}
+      >
+        <span className="truncate">
+          <span className="text-slate-200">{name}</span>
+          {width > 1 && <span className="text-slate-500">[{width - 1}:0]</span>}
+        </span>
+        {value && (
+          <span
+            className={value.unknown ? 'text-rose-300' : 'text-cyan-300/90'}
+            title={`${name} em ${cursorNs} ns: ${value.bits}`}
+          >
+            {value.text}
+          </span>
+        )}
+      </div>
+    )
+  }
 
   return (
     <div
@@ -41,26 +89,28 @@ export function RtlNodeView({ data, selected }: NodeProps<RtlNode>) {
 
       <div className="relative px-2 py-1.5 font-mono text-[10px] leading-[18px] text-slate-400">
         <div className="flex justify-between gap-2">
-          <div className="min-w-0">
-            {inputs.map((p) => (
-              <div key={p.name} className="truncate">
-                <span className="text-slate-200">{p.name}</span>
-                {p.width > 1 && <span className="text-slate-500">[{p.width - 1}:0]</span>}
-              </div>
-            ))}
+          <div className="min-w-0 flex-1">
+            {inputs.map((p) => pin(p.name, p.width, 'in'))}
           </div>
-          <div className="min-w-0 text-right">
-            {outputs.map((p) => (
-              <div key={p.name} className="truncate">
-                <span className="text-slate-200">{p.name}</span>
-                {p.width > 1 && <span className="text-slate-500">[{p.width - 1}:0]</span>}
-              </div>
-            ))}
+          <div className="min-w-0 flex-1 text-right">
+            {outputs.map((p) => pin(p.name, p.width, 'out'))}
           </div>
         </div>
 
-        <div className="mt-1 flex items-center justify-between text-[9px] text-slate-500">
-          <span>{component.width}b</span>
+        <div className="mt-1 flex items-center justify-between gap-1 text-[9px] text-slate-500">
+          <span
+            className={
+              live
+                ? live.unknown
+                  ? 'font-semibold text-rose-300'
+                  : 'font-semibold text-cyan-200'
+                : undefined
+            }
+            title={live ? `em ${cursorNs} ns: ${live.bits}` : undefined}
+          >
+            {component.width}b
+            {live ? ` = ${live.text}` : ''}
+          </span>
           {isRegister && <span className="text-cyan-300/90">{ffType}</span>}
           {component.kind === 'const' && (
             <span className="text-violet-300/90">{String(value ?? '')}</span>

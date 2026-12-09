@@ -1,4 +1,8 @@
-import type { CrossCheckItem, Diagnostic, WaveChange, WaveSignal } from '../types/ir'
+import { useState } from 'react'
+import type { CrossCheckItem, Diagnostic, WaveSignal } from '../types/ir'
+import { formatValue, valueAt } from '../circuit/wave'
+import { inspectorHeight } from '../circuit/panel'
+import Waveform from './Waveform'
 import { runSimulation } from '../services/runAnalysis'
 import { currentModule, useDeskStore, type InspectorTab } from '../store/useDeskStore'
 
@@ -453,26 +457,11 @@ const ROLE_STYLE: Record<WaveSignal['role'], string> = {
   output: 'text-emerald-300',
 }
 
-function valueAt(signal: WaveSignal, t: number): WaveChange | null {
-  let found: WaveChange | null = null
-  for (const change of signal.changes) {
-    if (change.t > t) break
-    found = change
-  }
-  return found
-}
-
-function formatValue(change: WaveChange | null, width: number): string {
-  if (!change) return '—'
-  if (width === 1) return change.bits
-  if (change.hex) return `0x${change.hex}`
-  return change.bits
-}
-
 function Simulation() {
   const simulation = useDeskStore((s) => s.simulation)
   const simulating = useDeskStore((s) => s.simulating)
   const result = useDeskStore((s) => s.result)
+  const [mode, setMode] = useState<'wave' | 'table'>('wave')
 
   if (!result) return null
 
@@ -510,7 +499,7 @@ function Simulation() {
         : 'border-rose-500/50 bg-rose-500/10 text-rose-200'
 
   return (
-    <div className="p-3">
+    <div className="flex h-full min-h-0 flex-col p-3">
       <div className="mb-2 flex flex-wrap items-center gap-2">
         <span
           className={`rounded border px-2 py-0.5 font-mono text-[10px] uppercase tracking-wider ${statusStyle}`}
@@ -530,13 +519,37 @@ function Simulation() {
             </span>
           </>
         )}
-        <button
-          onClick={() => start(simulation.seed + 1)}
-          disabled={simulating}
-          className="ml-auto rounded border border-slate-700 px-2 py-0.5 font-mono text-[10px] text-slate-400 hover:border-emerald-500/50 hover:text-emerald-200 disabled:cursor-wait disabled:opacity-50"
-        >
-          {simulating ? 'simulando…' : 'outra seed'}
-        </button>
+        <div className="ml-auto flex items-center gap-2">
+          <div className="flex items-center gap-0.5 rounded border border-slate-800 p-0.5 font-mono text-[10px]">
+            <button
+              onClick={() => setMode('wave')}
+              className={`rounded px-2 py-0.5 ${
+                mode === 'wave'
+                  ? 'bg-cyan-500/15 text-cyan-200'
+                  : 'text-slate-500 hover:text-slate-300'
+              }`}
+            >
+              onda
+            </button>
+            <button
+              onClick={() => setMode('table')}
+              className={`rounded px-2 py-0.5 ${
+                mode === 'table'
+                  ? 'bg-cyan-500/15 text-cyan-200'
+                  : 'text-slate-500 hover:text-slate-300'
+              }`}
+            >
+              tabela
+            </button>
+          </div>
+          <button
+            onClick={() => start(simulation.seed + 1)}
+            disabled={simulating}
+            className="rounded border border-slate-700 px-2 py-0.5 font-mono text-[10px] text-slate-400 hover:border-emerald-500/50 hover:text-emerald-200 disabled:cursor-wait disabled:opacity-50"
+          >
+            {simulating ? 'simulando…' : 'outra seed'}
+          </button>
+        </div>
       </div>
 
       {simulation.message && (
@@ -553,8 +566,13 @@ function Simulation() {
         </div>
       )}
 
-      {simulation.status === 'ok' && simulation.signals.length > 0 && (
-        <div className="overflow-auto rounded border border-slate-800">
+      {simulation.status === 'ok' && simulation.signals.length > 0 &&
+        (mode === 'wave' ? (
+          <div className="flex min-h-0 flex-1 flex-col">
+            <Waveform report={simulation} />
+          </div>
+        ) : (
+          <div className="min-h-0 flex-1 overflow-auto rounded border border-slate-800">
           <table className="w-full table-fixed border-collapse font-mono text-[10px]">
             <thead className="sticky top-0 z-10 bg-slate-950">
               <tr>
@@ -607,8 +625,8 @@ function Simulation() {
               })}
             </tbody>
           </table>
-        </div>
-      )}
+          </div>
+        ))}
 
       {simulation.testbench && (
         <details className="mt-3 rounded border border-slate-800 bg-slate-950/60">
@@ -744,9 +762,14 @@ function Stats() {
 export default function Inspector() {
   const tab = useDeskStore((s) => s.tab)
   const setTab = useDeskStore((s) => s.setTab)
+  const simulation = useDeskStore((s) => s.simulation)
+  const panelHeight = inspectorHeight(tab, simulation)
 
   return (
-    <div className="flex h-64 shrink-0 flex-col border-t border-slate-800 bg-slate-950/70">
+    <div
+      className="flex shrink-0 flex-col border-t border-slate-800 bg-slate-950/70"
+      style={{ height: panelHeight }}
+    >
       <div className="flex gap-1 border-b border-slate-800 px-2">
         {TABS.map((t) => (
           <button

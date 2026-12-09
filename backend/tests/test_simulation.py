@@ -55,6 +55,33 @@ def test_missing_backend_is_unavailable_not_fake(monkeypatch):
     assert "no simulation backend" in (report.message or "")
 
 
+def test_unavailable_reason_distinguishes_missing_binary_from_policy():
+    """An installed binary blocked by policy is not a missing binary."""
+    blocked = engine._unavailable_reason(
+        {
+            "local_binary": "/usr/bin/iverilog",
+            "podman": True,
+            "image": "rtlv-sim:0.1",
+            "image_present": False,
+        }
+    )
+    assert "installed at /usr/bin/iverilog" in blocked
+    assert "RTLV_ALLOW_UNSANDBOXED_SIMULATION=1" in blocked
+    assert "not installed" not in blocked
+    assert "rtlv-sim:0.1" in blocked
+
+    missing = engine._unavailable_reason(
+        {
+            "local_binary": None,
+            "podman": False,
+            "image": "rtlv-sim:0.1",
+            "image_present": False,
+        }
+    )
+    assert "Icarus Verilog is not installed" in missing
+    assert "podman is not installed" in missing
+
+
 def test_cycle_and_seed_are_validated_before_running(monkeypatch):
     captured = {}
 

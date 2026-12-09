@@ -85,6 +85,27 @@ npm run dev
 
 Abra <http://localhost:5173>. O Vite faz proxy de `/api` para `127.0.0.1:8000`.
 
+Sem a imagem de sandbox construída, síntese e simulação aparecem como
+`unavailable` — de propósito. Para rodar as duas localmente com o seu próprio
+RTL (máquina confiável, sem isolamento):
+
+```bash
+RTLV_ALLOW_UNSANDBOXED_SYNTHESIS=1 \
+RTLV_ALLOW_UNSANDBOXED_SIMULATION=1 \
+.venv/bin/uvicorn app.main:app --reload --port 8000
+```
+
+Para parar: `Ctrl+C` em cada terminal ou, se algum ficou em segundo plano,
+
+```bash
+./scripts/stop.sh            # encerra API e UI deste checkout
+./scripts/stop.sh --dry-run  # mostra os pids sem encerrar
+```
+
+O script casa pela linha de comando dentro deste diretório, não pela porta —
+dentro de um user namespace o `ss` não consegue dizer qual pid tem o socket, e
+um kill por porta poderia atingir outro projeto.
+
 ### Em Endless OS, dentro de um toolbox
 
 O `/usr` do host é somente leitura, então as ferramentas de EDA ficam num
@@ -131,16 +152,25 @@ que o elaborador inferiu. O estímulo é explícito: 10 ns de clock, 2 ciclos de
 reset, 24 ciclos de dados pseudoaleatórios a partir de uma semente fixa — o
 mesmo código e a mesma semente produzem a mesma onda.
 
-![valores por borda de clock](docs/screenshots/mux-simulation.png)
+![visualizador de onda com cursor em 35 ns](docs/screenshots/mux-simulation.png)
 
-No contador a onda fica mais útil ainda: dois ciclos de reset com `count = 0`,
-depois `1, 2, 3, …` a cada borda — o que o esquemático sozinho não mostra.
+A onda tem zoom, cursor arrastável e navegação por borda com `←`/`→`. O cursor
+não fica só no painel: ele acende os valores **no esquemático** — cada pino que
+carrega uma net do dump mostra o valor naquele instante, então dá para ver o
+`sel = 1` escolhendo `a = 0x22` e a saída `y = 0x22`.
+
+![cursor de tempo ligado ao canvas](docs/screenshots/mux-cursor.png)
+
+No contador a mesma leitura mostra `clk`, `reset` e `count` linha a linha, e o
+esquemático acompanha: dois ciclos de reset com `count = 0`, depois `1, 2, 3, …`
+a cada borda — o que o esquemático sozinho não mostra.
 
 ![contador com reset e contagem](docs/screenshots/counter-simulation.png)
 
 Isso é comportamento real, não uma previsão do elaborador. Também não é prova de
 correção: o testbench automático não conhece o protocolo do seu circuito. O
-testbench gerado fica visível e copiável na própria aba.
+testbench gerado fica visível e copiável na própria aba, e a tabela por borda
+continua a um clique, para quem preferir números a gráfico.
 
 Na visão RTL o elaborador próprio infere um bloco `mux` com as três entradas e
 uma saída; na visão netlist o Yosys devolve a célula `$mux` real. As duas têm
@@ -169,9 +199,10 @@ cd frontend && npm run test
 cd frontend && npm run typecheck && npm run build
 ```
 
-Estado atual: **118 testes de backend** no host (sandbox podman) — na toolbox,
-117 passam e o teste de sandbox é pulado, porque não há podman dentro do
-container — e **8 testes de frontend** passando.
+Estado atual: **118 testes de backend passando, 1 pulado** — o pulado é o da
+imagem de sandbox, porque o `podman` do host está sem runtime `crun` hoje (na
+toolbox ele também é pulado, por não haver podman dentro do container). No
+frontend, **22 testes** passando.
 
 ---
 

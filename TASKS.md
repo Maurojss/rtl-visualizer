@@ -62,6 +62,12 @@ Formato: `[P]` prioridade (1 maior), `[área]`. Tarefa só fecha com evidência.
 - [x] `[P1][sim]` `POST /api/simulate` + aba **Simulação** com valores por borda
       e testbench visível. Evidência: `tests/test_simulation.py` (7 casos) e
       `tests/test_testbench.py` + `tests/test_vcd.py` (17 casos)
+- [x] `[P1][ui]` visualizador de onda (zoom, cursor, barramentos, `←`/`→`).
+      Evidência: `circuit/wave.test.ts` (8 casos) e capturas no README
+- [x] `[P1][ui]` cursor de tempo ligado ao canvas via `liveValues`; pino sem net
+      despejada não recebe valor inventado
+- [x] `[P2][env]` `scripts/stop.sh` encerra API e UI por linha de comando
+      (porta não basta dentro de user namespace)
 
 ## Bloqueado
 

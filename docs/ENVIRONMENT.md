@@ -2,34 +2,42 @@
 
 Este projeto roda em dois lugares diferentes, e eles não são equivalentes.
 
+Medido em **2026-12-08**, depois da atualização do sistema que trocou o Python
+do host e instalou as ferramentas de EDA nele:
+
 | | Host (Endless OS) | Toolbox (Debian) |
 |---|---|---|
 | `/usr` | somente leitura (imagem ostree) | gravável |
 | `apt install` | não | sim |
-| Python | 3.11.2 | 3.14.8 |
-| Yosys | ausente | **0.66** |
-| Verilator | ausente | **5.048** |
-| Icarus Verilog | ausente | **13.0** |
-| GTKWave | ausente | presente |
-| Docker | ausente | ausente (mas `podman` 4.3.1 no host) |
+| Python | 3.14.8 | 3.14.8 |
+| Yosys | **0.66** | **0.66** |
+| Verilator | **5.048** | **5.048** |
+| Icarus Verilog | **13.0** | **13.0** |
+| GTKWave | **3.3.127** | presente |
+| podman | 5.8.6 (hoje sem `crun`; ver abaixo) | herdado do host |
+| Docker | ausente | ausente |
+
+Antes dessa atualização o host tinha Python 3.11.2 e nenhuma ferramenta de EDA;
+a tabela antiga está preservada no histórico do git. Um `.venv` criado com 3.11
+para de funcionar quando o interpretador some — recrie com `python3 -m venv`.
 
 O `$HOME` é compartilhado: o repositório é o mesmo arquivo nos dois lados.
 `/tmp` também é visível dos dois lados nesta instalação.
 
 ## O que muda de verdade
 
-1. **Síntese.** Só dentro da toolbox existe `yosys`. Com ele presente e a
-   política liberada, `synthesis.status` passa de `unavailable` para `ok` e o
-   relatório traz contagens de netlist reais.
+1. **Síntese.** O `yosys` está nos dois lados. Com a política liberada,
+   `synthesis.status` passa de `unavailable` para `ok` e o relatório traz
+   contagens de netlist reais.
 2. **Dependências Python.** O `pydantic==2.10.4` fixado antigamente não tem
    wheel para cp314, então o `pip install` falhava na toolbox. O
    `backend/requirements.txt` agora usa faixas (`>=x,<y`) que resolvem nos dois
    interpretadores. Para reprodutibilidade, congele depois de instalar:
    `pip freeze > requirements.lock.txt`.
-3. **Simulação.** A toolbox tem Icarus 13; o host não tem. Com
-   `RTLV_ALLOW_UNSANDBOXED_SIMULATION=1` a toolbox simula direto; no host o
-   caminho é a imagem `rtlv-sim` (Icarus 11 do Debian 12). As duas produzem a
-   mesma onda para o mesmo código e a mesma seed.
+3. **Simulação.** Icarus 13 nos dois lados. Com
+   `RTLV_ALLOW_UNSANDBOXED_SIMULATION=1` a simulação roda direto; o caminho
+   preferido continua sendo a imagem `rtlv-sim` (Icarus 11 do Debian 12), que
+   produz a mesma onda para o mesmo código e a mesma seed.
 4. **Nada mais.** Parser, elaborador, IR, API e frontend são idênticos. A
    suíte passa nos dois lados.
 
@@ -42,6 +50,14 @@ O `$HOME` é compartilhado: o repositório é o mesmo arquivo nos dois lados.
 
 Nenhuma das duas tem rede, shell de login ou usuário root em execução. As duas
 são construídas localmente e ainda não têm digest fixado.
+
+**Estado em 2026-12-08:** o `podman` do host está inutilizável porque o
+runtime `crun` sumiu na atualização do sistema e um container de toolbox em
+execução ainda o referencia (`OCI Runtime crun is in use ... but is not
+available`). Enquanto isso não for resolvido (reinstalar `crun` ou reiniciar),
+`podman build/run` falha, `image_present` volta `false` e a API responde
+`unavailable` com esse motivo. Nada é inventado: o relatório diz que o binário
+existe mas a política de sandbox não permite usá-lo sem container.
 
 ## Toolbox NÃO é sandbox de segurança
 
@@ -72,14 +88,21 @@ O script sobe backend e frontend dentro do container, com a síntese habilitada.
 As portas 8000 e 5173 ficam acessíveis do navegador do host porque a rede é
 compartilhada.
 
-## Subir no host (sem síntese)
+## Subir no host (sem sandbox)
 
 ```bash
 ./scripts/dev.sh
 ```
 
-Síntese aparece como `unavailable` com o motivo textual. Nenhum número é
-inventado.
+As ferramentas existem no host hoje, mas sem container a política bloqueia:
+síntese e simulação aparecem como `unavailable` com o motivo textual (binário
+presente, política bloqueando). Nenhum número é inventado. Para habilitar as
+duas em RTL seu, numa máquina confiável:
+
+```bash
+RTLV_ALLOW_UNSANDBOXED_SYNTHESIS=1 RTLV_ALLOW_UNSANDBOXED_SIMULATION=1 \
+  backend/.venv/bin/uvicorn app.main:app --app-dir backend --port 8000
+```
 
 ## Verificar a síntese
 
@@ -117,9 +140,10 @@ ele, cada análise traz `independent_check` (slang) e a UI mostra o selo
 
 ## Sandbox de síntese (podman)
 
-O host não tem `docker`, mas tem `podman` 4.3.1 rootless. Isso permitiu fechar a
+O host não tem `docker`, mas tem `podman` 5.8.6 rootless. Isso permitiu fechar a
 lacuna de isolamento: o Yosys roda num container descartável, não no processo da
-API.
+API. (Verificação feita em 2026-12-07, com as imagens construídas; em
+2026-12-08 o `crun` do host está ausente e os containers não sobem.)
 
 ```bash
 podman build -t rtlv-yosys:0.1 -f docker/Dockerfile.sandbox docker/
@@ -153,8 +177,8 @@ Sem a imagem, nada quebra: o relatório volta a `unavailable` com o motivo.
 
 ## Limitações da toolbox
 
-- Python 3.14 é mais novo que o alvo do projeto (3.11); a suíte passa, mas
-  `requirements.lock.txt` do host não serve para ela.
+- Python 3.14 é mais novo que o alvo original do projeto (3.11); a suíte passa,
+  mas não há lock único entre os dois lados.
 - `toolbox` depende do `podman`; se o container parar, `toolbox run` o reinicia.
 - `slang` e `surelog` continuam ausentes; instalar exigiria compilar C++ e a
   máquina tem 3 GB de RAM.

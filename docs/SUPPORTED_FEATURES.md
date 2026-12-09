@@ -84,6 +84,15 @@ O simulador roda o código real com um testbench gerado. O que o gerador cobre:
 | módulo sem clock | testbench ainda gera uma grade de amostragem própria |
 | saída | valor por borda de subida, com `x`/`z` preservados |
 
+Na aba **Simulação** os dados aparecem de duas formas, sobre o mesmo
+`SimulationReport`:
+
+| Visão | Comportamento |
+|---|---|
+| onda | barramentos como faixa com valor, bits como nível, `x`/`z` tracejado; zoom 1–24×, cursor arrastável, `←`/`→` por borda |
+| tabela | uma linha por borda amostrada, com reset destacado |
+| canvas | o cursor acende o valor de cada pino ligado a uma net do dump; net não despejada fica sem rótulo |
+
 O que ele **não** faz, e a interface diz:
 
 - não conhece protocolo, handshake, endereço, opcode ou memória inicial;

@@ -74,8 +74,8 @@ Marco: alternar entre banco de 4 bits e quatro flip-flops no `counter`.
 
 - [x] integração com simulador (Icarus, em container) e testbench automático
 - [x] valores por borda de clock na aba **Simulação**
-- [ ] wave viewer interativo (zoom, cursor, faixas)
-- [ ] cursor de tempo ligado ao canvas (acender o valor de cada net)
+- [x] wave viewer interativo (zoom, cursor, barramentos, navegação por borda)
+- [x] cursor de tempo ligado ao canvas (acender o valor de cada net)
 - [ ] testbench fornecido pelo usuário
 - [ ] temporização pós-síntese (SDF) — só com biblioteca real
 

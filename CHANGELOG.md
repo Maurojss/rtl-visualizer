@@ -2,6 +2,53 @@
 
 Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), semver.
 
+## [0.6.0] — 2026-12-08
+
+### Adicionado
+
+- **Visualizador de onda** (`components/Waveform.tsx`) sobre os `changes` que a
+  simulação já devolvia: barramentos como faixas com valor, bits como nível,
+  `x`/`z` tracejados em vermelho, eixo em ns, marcadores nas bordas amostradas.
+- **Zoom** de 1× a 24× com rolagem horizontal, **ajustar** e arraste de cursor;
+  clique na onda e `←`/`→` pulam de borda em borda.
+- **Cursor de tempo ligado ao canvas**: o instante do cursor acende o valor de
+  cada pino conectado a uma net do dump, em `circuit/RtlNode.tsx` e
+  `circuit/wave.ts` (`liveValues`). Net que o simulador não despejou fica sem
+  rótulo — não é inventada.
+- Alternância **onda / tabela** na aba Simulação; a tabela por borda continua.
+- O painel do inspetor cresce com o número de sinais (`circuit/panel.ts`) e o
+  canvas se reajusta ao novo limite, em vez de deixar área morta.
+- Testes de frontend: `circuit/wave.test.ts` (8) e `circuit/panel.test.ts` (4),
+  além dos 8 existentes.
+
+### Alterado
+
+- O cursor abre na primeira borda de dados, depois do reset — abrir no reset
+  mostrava um esquemático inteiro em zero, que parece simulação quebrada.
+
+### Corrigido
+
+- A mensagem de indisponibilidade da simulação dizia "Icarus Verilog was not
+  found" mesmo quando o binário existia e só a política de sandbox o bloqueava.
+  Agora ela separa binário ausente, política e imagem de sandbox ausente
+  (`_unavailable_reason`), com teste próprio.
+
+### Ambiente
+
+- Atualização do sistema em 2026-12-08: Python do host passou de 3.11 para
+  3.14, Yosys 0.66 / Icarus 13 / Verilator / GTKWave apareceram no host e o
+  runtime `crun` do podman desapareceu. O `.venv` do backend foi recriado em
+  3.14 e o podman ficou inutilizável nesta sessão; `docs/ENVIRONMENT.md`
+  registra o estado medido.
+
+### Validado
+
+- `mux` em 35 ns: `sel=1`, `a=0x22`, `b=0x91`, `y=0x22` no canvas e na onda.
+- `mux` em 126,5 ns: `sel=0`, `a=0xb2`, `b=0x72`, `y=0x72`.
+- `counter` em 35 ns: `count=0x2`, `add.a=0x2`, registrador `Q=0x2`.
+- Limpar o cursor devolve os nós ao estado sem valores.
+- 118 testes de backend (host) e 22 de frontend.
+
 ## [0.5.0] — 2026-12-08
 
 ### Adicionado

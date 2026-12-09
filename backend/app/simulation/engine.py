@@ -36,12 +36,7 @@ def simulate(
     seed = max(0, min(2**31 - 1, int(seed)))
 
     if not runner.available():
-        info = runner.probe()
-        return unavailable(
-            "no simulation backend is available: Icarus Verilog was not found "
-            f"on this host and the sandbox image '{info['image']}' is not built. "
-            "The structural views do not depend on this."
-        )
+        return unavailable(_unavailable_reason(runner.probe()))
 
     try:
         analysis = analyze_sources(
@@ -148,6 +143,38 @@ def simulate(
         signals=signals,
         testbench=bench.text[:MAX_TESTBENCH_CHARS],
         diagnostics=diagnostics,
+    )
+
+
+def _unavailable_reason(info: dict) -> str:
+    """Say exactly why no simulator ran.
+
+    "not found" and "found but blocked by policy" are different facts, and the
+    report must not blur them: a user who installed Icarus deserves to be told
+    that the flag is what is missing, not the binary.
+    """
+    binary = info.get("local_binary")
+    if binary:
+        parts = [
+            f"Icarus Verilog is installed at {binary}, but running a simulator "
+            "on untrusted RTL outside a container is blocked by policy "
+            "(RTLV_ALLOW_UNSANDBOXED_SIMULATION=1 on a trusted host)"
+        ]
+    else:
+        parts = ["Icarus Verilog is not installed on this host"]
+
+    if not info.get("podman"):
+        parts.append("podman is not installed, so no sandbox is possible")
+    elif not info.get("image_present"):
+        parts.append(
+            f"the sandbox image '{info.get('image')}' is not available "
+            "(not built, or podman cannot start on this host)"
+        )
+
+    return (
+        "no simulation backend is available: "
+        + "; ".join(parts)
+        + ". The structural views do not depend on this."
     )
 
 

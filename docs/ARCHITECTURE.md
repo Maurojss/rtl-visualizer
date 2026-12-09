@@ -105,6 +105,21 @@ rede. O validador do `Module` recusa conexão para componente ou pino inexistent
 Layout no frontend: camadas por caminho mais longo, com teto de iteração para
 quebrar laços de realimentação; saídas forçadas na coluna final.
 
+O frontend não guarda estado derivado do servidor além do necessário:
+
+| Arquivo | Papel |
+|---|---|
+| `components/CircuitPanel.tsx` | React Flow, exportação PNG, selo de cursor |
+| `components/Inspector.tsx` | abas (propriedades, registradores, sinais, código, diagnósticos, relatório, RTL × netlist, simulação) |
+| `components/Waveform.tsx` | onda em SVG: zoom, cursor, navegação por borda |
+| `circuit/layout.ts` | IR → nós e arestas, colunas e pinos |
+| `circuit/wave.ts` | leitura da onda: valor em `t`, formatação, ticks, snap |
+| `circuit/panel.ts` | altura do dock do inspetor em função do número de sinais |
+
+O cursor da onda é estado de UI (`cursorNs` na store): `Waveform` escreve,
+`RtlNode` lê e mostra o valor de cada pino cuja net existe no dump. Nada disso
+volta para o servidor; a mesma `SimulationReport` serve às duas visões.
+
 ## 6. Decisões
 
 | Decisão | Motivo |
