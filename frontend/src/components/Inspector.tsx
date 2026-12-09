@@ -510,7 +510,7 @@ function Simulation() {
     const url = URL.createObjectURL(blob)
     const link = document.createElement('a')
     link.href = url
-    link.download = `${simulation?.module ?? 'sim'}-seed${simulation?.seed ?? 0}.csv`
+    link.download = `${simulation?.module ?? 'sim'}-seed${simulation?.seed ?? 0}-${simulation?.cycles ?? 0}c.csv`
     link.click()
     URL.revokeObjectURL(url)
   }
@@ -595,6 +595,7 @@ function Simulation() {
               <div className="flex items-center gap-0.5 rounded border border-slate-800 p-0.5 font-mono text-[10px]">
                 <button
                   onClick={() => setMode('wave')}
+                  aria-pressed={mode === 'wave'}
                   className={`rounded px-2 py-0.5 ${
                     mode === 'wave'
                       ? 'bg-cyan-500/15 text-cyan-200'
@@ -605,6 +606,7 @@ function Simulation() {
                 </button>
                 <button
                   onClick={() => setMode('table')}
+                  aria-pressed={mode === 'table'}
                   className={`rounded px-2 py-0.5 ${
                     mode === 'table'
                       ? 'bg-cyan-500/15 text-cyan-200'

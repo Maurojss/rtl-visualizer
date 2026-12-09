@@ -47,7 +47,9 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), semver.
   mesmo instante.
 - `counter` com 32 ciclos e seed 5 → 36 bordas; expandir `count` cresce o painel
   de 100 para 204 px sem esconder linhas.
-- 121 testes de backend, 28 de frontend, `tsc` limpo.
+- FSM: `state` interno igual a `state_out` em todas as bordas, e duas execuções
+  com a mesma seed e os mesmos ciclos devolvem o mesmo traço (teste próprio).
+- 122 testes de backend, 28 de frontend, `tsc` limpo.
 
 ## [0.6.0] — 2026-12-08
 

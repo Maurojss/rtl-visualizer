@@ -213,7 +213,7 @@ cd frontend && npm run test
 cd frontend && npm run typecheck && npm run build
 ```
 
-Estado atual: **121 testes de backend passando, 1 pulado** — o pulado é o da
+Estado atual: **122 testes de backend passando, 1 pulado** — o pulado é o da
 imagem de sandbox, porque o `podman` do host está sem runtime `crun` hoje (na
 toolbox ele também é pulado, por não haver podman dentro do container). No
 frontend, **28 testes** passando.

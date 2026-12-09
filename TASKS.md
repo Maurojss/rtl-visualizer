@@ -81,6 +81,8 @@ Formato: `[P]` prioridade (1 maior), `[área]`. Tarefa só fecha com evidência.
       `direction=null`), sem duplicar portas. Evidência: FSM `state`/`next_state`
 - [x] `[P1][ui]` particionamento ignora arestas de retorno (FSM saiu de nós de
       28 px para ~52–77 px). Evidência: `layout.test.ts` com laço de acumulador
+- [x] `[P2][sim]` mesma seed e mesmos ciclos reproduzem o mesmo traço; `state`
+      interno confere com a porta `state_out` em toda borda
 
 ## Bloqueado
 

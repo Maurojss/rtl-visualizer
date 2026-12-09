@@ -143,11 +143,13 @@ def _simulate(
         )
 
     port_names = {port.name for port in module.ports}
-    internal = [
-        signal
-        for signal in module.signals
-        if signal.name not in port_names and signal.kind != SignalKind.PARAM
-    ]
+    seen = set(port_names)
+    internal = []
+    for signal in module.signals:
+        if signal.kind == SignalKind.PARAM or signal.name in seen:
+            continue
+        seen.add(signal.name)
+        internal.append(signal)
     internal.sort(key=lambda signal: 0 if signal.kind == SignalKind.REG else 1)
     shown = 0
     for signal in internal:

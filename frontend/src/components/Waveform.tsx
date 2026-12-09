@@ -343,6 +343,7 @@ export default function Waveform({ report }: { report: SimulationReport }) {
       <div
         ref={scroller}
         tabIndex={0}
+        aria-label="forma de onda da simulação: clique ou use as setas para mover o cursor"
         onKeyDown={onKeyDown}
         className="min-h-0 flex-1 overflow-auto rounded border border-slate-800 bg-[#070c18] outline-none focus:border-cyan-500/40"
       >

@@ -154,10 +154,24 @@ def test_internal_signals_are_dumped_and_never_duplicate_ports():
     assert by_name["state"].direction is None
     assert by_name["state"].changes, "internal state must carry real changes"
     assert "next_state" in by_name
+    # `state_out` is the state register wired to a port: the same values must
+    # appear in both, or the internal row would be lying about the register.
+    assert _samples(report, "state") == _samples(report, "state_out")
     ports = {
         signal.name for signal in report.signals if signal.role != "internal"
     }
     assert "state" not in ports
+
+
+@pytest.mark.skipif(not BACKEND, reason="no Icarus Verilog backend available")
+def test_the_same_seed_and_cycles_reproduce_the_same_trace():
+    first = engine.simulate(_files("fsm"), "fsm", cycles=10, seed=9)
+    second = engine.simulate(_files("fsm"), "fsm", cycles=10, seed=9)
+    assert first.status == second.status == "ok"
+    assert first.sample_times_ns == second.sample_times_ns
+    assert [(s.name, [(c.t, c.bits) for c in s.changes]) for s in first.signals] == [
+        (s.name, [(c.t, c.bits) for c in s.changes]) for s in second.signals
+    ]
 
 
 @pytest.mark.skipif(not BACKEND, reason="no Icarus Verilog backend available")
