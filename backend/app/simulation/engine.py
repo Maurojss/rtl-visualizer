@@ -198,15 +198,28 @@ def _unavailable_reason(info: dict) -> str:
 
 
 def _summary(bench: testbench.Testbench, rows: int) -> str:
+    """Describe the stimulus without claiming signals the design does not have.
+
+    A combinational design has no reset; its first cycles are a settling window.
+    Calling that "reset" would put a word on the report that the DUT cannot
+    honour, so the wording follows the bench.
+    """
     parts = [
         "estímulo automático",
-        f"clock de {bench.period_ns} ns",
-        f"{bench.reset_cycles} ciclos de reset",
+        f"clock interno de {bench.period_ns} ns",
+    ]
+    if bench.reset:
+        parts.append(f"{bench.reset_cycles} ciclos de reset em {bench.reset}")
+    else:
+        parts.append(
+            f"{bench.reset_cycles} ciclos iniciais de acomodação (o DUT não tem reset)"
+        )
+    parts += [
         f"{bench.cycles} ciclos de dados",
         f"seed {bench.seed}",
     ]
     if bench.enable:
-        parts.append("enable em nível inativo nos ciclos 2 e 3")
+        parts.append(f"enable {bench.enable} inativo em dois ciclos")
     return ", ".join(parts) + f" — {rows} bordas amostradas"
 
 

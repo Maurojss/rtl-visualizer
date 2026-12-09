@@ -187,7 +187,7 @@ export function expandRows(
 export function csvTable(report: SimulationReport): string {
   const header = [
     't_ns',
-    'in_reset',
+    'inicial',
     ...report.signals.map((signal) =>
       signal.width > 1 ? `${signal.name}[${signal.width - 1}:0]` : signal.name,
     ),

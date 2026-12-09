@@ -75,6 +75,8 @@ Formato: `[P]` prioridade (1 maior), `[área]`. Tarefa só fecha com evidência.
       exportação CSV e clique na tabela movendo o cursor do canvas
 - [x] `[P2][qa]` relatório de erro carrega os valores pedidos, não os padrões
       (`test_every_report_carries_the_requested_cycles_and_seed`)
+- [x] `[P2][ui]` copiar o testbench gerado, com `falhou` quando o navegador
+      nega a área de transferência
 
 ## Bloqueado
 

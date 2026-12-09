@@ -13,8 +13,8 @@ foram medidas em 2026-12-07, antes dessa quebra. Máquina: Linux, Python 3.11.2,
 
 | Verificação | Comando | Resultado |
 |---|---|---|
-| Testes backend (host) | `cd backend && .venv/bin/python -m pytest -q` | **119 passed, 1 skipped** (sandbox: podman sem `crun`) |
-| Testes backend (toolbox, Yosys 0.66, Icarus 13) | `toolbox run ... .venv-tb/bin/python -m pytest -q` | **119 passed, 1 skipped** (sem podman dentro do container) |
+| Testes backend (host) | `cd backend && .venv/bin/python -m pytest -q` | **120 passed, 1 skipped** (sandbox: podman sem `crun`) |
+| Testes backend (toolbox, Yosys 0.66, Icarus 13) | `toolbox run ... .venv-tb/bin/python -m pytest -q` | **120 passed, 1 skipped** (sem podman dentro do container) |
 | Tipos frontend | `cd frontend && npm run typecheck` | sem erros |
 | Testes frontend | `cd frontend && npm run test` | **27 passed** |
 | Build produção | `cd frontend && npx vite build` | `dist/` gerado, 384 kB JS |

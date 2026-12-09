@@ -9,7 +9,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), semver.
 - **Bits expandidos**: clicar no nome de um barramento abre uma linha por bit,
   derivada das mudanças do vetor (`bitChanges`, `expandRows`), MSB primeiro; o
   painel cresce para caber as linhas novas (`waveRows` no store).
-- **Exportação CSV** da tabela por borda (`csvTable`): `t_ns`, `in_reset` e uma
+- **Exportação CSV** da tabela por borda (`csvTable`): `t_ns`, `inicial` e uma
   coluna por sinal, com os mesmos valores da tela.
 - **Ciclos e semente** escolhidos na aba, com validação 2–128 / 0–2³¹−1; o
   relatório devolve `cycles` (novo em IR 1.3.1) e `seed` efetivamente usados,
@@ -20,11 +20,19 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), semver.
   comportamento do circuito.
 - `←`/`→` e `home`/`end` mantêm o cursor visível no zoom alto (rolagem
   automática).
+- Botão **copiar** no testbench gerado, com estado `copiado`/`falhou` honesto
+  quando o navegador nega a área de transferência.
 
 ### Corrigido
 
 - O relatório de erro/unavailable usava os valores padrão de ciclos e semente,
   não os pedidos; agora todo desfecho carrega o pedido já limitado, com teste.
+
+### Corrigido
+
+- Para um DUT combinacional (sem reset), o resumo e a tabela chamavam os dois
+  primeiros ciclos de "reset". Agora dizem "ciclos iniciais de acomodação" e o
+  CSV usa a coluna `inicial`; `_summary` decide pelo testbench, com teste.
 
 ### Validado
 
@@ -32,7 +40,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), semver.
   mesmo instante.
 - `counter` com 32 ciclos e seed 5 → 36 bordas; expandir `count` cresce o painel
   de 100 para 204 px sem esconder linhas.
-- 119 testes de backend, 27 de frontend, `tsc` limpo.
+- 120 testes de backend, 27 de frontend, `tsc` limpo.
 
 ## [0.6.0] — 2026-12-08
 

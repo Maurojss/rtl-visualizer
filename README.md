@@ -160,10 +160,12 @@ nível por bit. O cursor não fica só no painel: ele acende os valores **no
 esquemático** — cada pino que carrega uma net do dump mostra o valor naquele
 instante, então dá para ver o `sel = 1` escolhendo `a = 0x22` e a saída
 `y = 0x22`. Na tabela por borda, clicar num instante move o mesmo cursor; o
-painel acompanha e a visão de onda reabre nele.
+painel acompanha e a visão de onda reabre nele. Os primeiros ciclos aparecem
+como **reset** quando o DUT tem reset e como **inicial** (acomodação) quando é
+combinacional — o relatório não põe no circuito um sinal que ele não tem.
 
 O número de ciclos e a semente são escolhidos antes de simular, e o mesmo par
-devolve a mesma onda. **CSV** baixa a tabela por borda com `t_ns`, `in_reset` e
+devolve a mesma onda. **CSV** baixa a tabela por borda com `t_ns`, `inicial` e
 uma coluna por sinal, exatamente os valores que a tela mostra.
 
 ![cursor de tempo ligado ao canvas](docs/screenshots/mux-cursor.png)
@@ -206,7 +208,7 @@ cd frontend && npm run test
 cd frontend && npm run typecheck && npm run build
 ```
 
-Estado atual: **119 testes de backend passando, 1 pulado** — o pulado é o da
+Estado atual: **120 testes de backend passando, 1 pulado** — o pulado é o da
 imagem de sandbox, porque o `podman` do host está sem runtime `crun` hoje (na
 toolbox ele também é pulado, por não haver podman dentro do container). No
 frontend, **27 testes** passando.

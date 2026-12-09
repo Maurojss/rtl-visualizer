@@ -82,6 +82,34 @@ def test_unavailable_reason_distinguishes_missing_binary_from_policy():
     assert "podman is not installed" in missing
 
 
+def test_summary_does_not_call_a_comb_initial_cycles_reset():
+    """`mux` has no reset. The report must not claim one."""
+    from app.simulation import testbench
+
+    bench = testbench.Testbench(
+        text="",
+        module="mux",
+        scope="dut",
+        tb_scope="tb",
+        internal_clock="clk_tb",
+        clock=None,
+        reset=None,
+        reset_polarity=None,
+        enable=None,
+        enable_polarity=None,
+        data_inputs=("a", "b", "sel"),
+        outputs=("y",),
+        period_ns=10,
+        cycles=24,
+        reset_cycles=2,
+        seed=1,
+    )
+    message = engine._summary(bench, 28)
+    assert "ciclos iniciais de acomodação" in message
+    assert "o DUT não tem reset" in message
+    assert "ciclos de reset" not in message
+
+
 def test_every_report_carries_the_requested_cycles_and_seed(monkeypatch):
     """A failed run must not echo defaults the user never asked for."""
     monkeypatch.setattr(engine.runner, "available", lambda: False)

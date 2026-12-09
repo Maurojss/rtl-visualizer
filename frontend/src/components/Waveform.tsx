@@ -493,7 +493,7 @@ export default function Waveform({ report }: { report: SimulationReport }) {
                       fill="#7f3346"
                       fontFamily="ui-monospace, monospace"
                     >
-                      reset
+                      {report.reset ? 'reset' : 'inicial'}
                     </text>
                   )}
                 </g>

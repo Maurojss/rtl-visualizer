@@ -471,6 +471,7 @@ function Simulation() {
   const cursorNs = useDeskStore((s) => s.cursorNs)
   const setCursorNs = useDeskStore((s) => s.setCursorNs)
   const [mode, setMode] = useState<'wave' | 'table'>('wave')
+  const [copyState, setCopyState] = useState<'idle' | 'ok' | 'fail'>('idle')
   const [cycles, setCycles] = useState(simulation?.cycles || 24)
   const [seed, setSeed] = useState(simulation?.seed ?? 1)
 
@@ -488,6 +489,18 @@ function Simulation() {
       Math.max(0, Math.min(2 ** 31 - 1, Math.trunc(nextSeed) || 0)),
       Math.max(MIN_CYCLES, Math.min(MAX_CYCLES, Math.trunc(nextCycles) || 24)),
     )
+  }
+
+  const copyTestbench = async () => {
+    if (!simulation?.testbench) return
+    try {
+      await navigator.clipboard.writeText(simulation.testbench)
+      setCopyState('ok')
+    } catch {
+      // Insecure origin or denied permission: say so instead of pretending.
+      setCopyState('fail')
+    }
+    window.setTimeout(() => setCopyState('idle'), 1600)
   }
 
   const downloadCsv = () => {
@@ -571,7 +584,7 @@ function Simulation() {
             </span>
             <span className="font-mono text-[10px] text-slate-500">
               {simulation.sample_times_ns.length} bordas · {simulation.simulated_ns} ns
-              simulados · seed {simulation.seed}
+              entre bordas · seed {simulation.seed}
             </span>
           </>
         )}
@@ -715,7 +728,11 @@ function Simulation() {
                       >
                         {t}
                       </button>
-                      {inReset && <span className="ml-1 text-rose-400">reset</span>}
+                      {inReset && (
+                        <span className="ml-1 text-rose-400">
+                          {simulation.reset ? 'reset' : 'inicial'}
+                        </span>
+                      )}
                     </td>
                     {simulation.signals.map((signal) => {
                       const change = valueAt(signal, t)
@@ -744,8 +761,19 @@ function Simulation() {
 
       {simulation.testbench && (
         <details className="mt-3 rounded border border-slate-800 bg-slate-950/60">
-          <summary className="cursor-pointer px-3 py-1.5 text-[10px] uppercase tracking-wider text-slate-400">
-            testbench gerado (estímulo automático)
+          <summary className="flex cursor-pointer items-center gap-2 px-3 py-1.5 text-[10px] uppercase tracking-wider text-slate-400">
+            <span className="flex-1">testbench gerado (estímulo automático)</span>
+            <button
+              onClick={(event) => {
+                // Keep the summary from toggling when the button is clicked.
+                event.preventDefault()
+                void copyTestbench()
+              }}
+              title="copiar o testbench para a área de transferência"
+              className="rounded border border-slate-700 px-1.5 py-0.5 font-mono text-[9px] normal-case tracking-normal text-slate-400 hover:border-cyan-500/50 hover:text-cyan-200"
+            >
+              {copyState === 'ok' ? 'copiado' : copyState === 'fail' ? 'falhou' : 'copiar'}
+            </button>
           </summary>
           <pre className="max-h-64 overflow-auto px-3 py-2 text-[10px] leading-snug text-slate-300">
             {simulation.testbench}

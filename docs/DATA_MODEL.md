@@ -270,7 +270,9 @@ absorver o mux de enable dentro de um `$dffe` ou fundir muxes equivalentes.
 
 `signals[].changes` é a lista de mudanças do VCD, não uma amostra por ciclo:
 `sample_times_ns` define a grade (bordas de subida do clock do testbench) e o
-valor em cada borda é a última mudança em `t <= borda`. Bits `x`/`z` são
+valor em cada borda é a última mudança em `t <= borda`. `reset_cycles` são os
+primeiros ciclos antes do estímulo de dados; quando `reset` é `null` (DUT
+combinacional) eles são acomodação, não reset, e o `message` diz isso. Bits `x`/`z` são
 preservados em `bits`; nesse caso `hex` é `null` — nunca zero.
 
 `stimulus="auto"` é uma promessa: o testbench só conhece portas, larguras e o

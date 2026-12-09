@@ -132,7 +132,7 @@ describe('wave helpers', () => {
       signals: [bus()],
     } as unknown as Parameters<typeof csvTable>[0]
     const lines = csvTable(report).trimEnd().split('\n')
-    expect(lines[0]).toBe('t_ns,in_reset,y[7:0]')
+    expect(lines[0]).toBe('t_ns,inicial,y[7:0]')
     expect(lines[1]).toBe('5,1,0x00')
     expect(lines[2]).toBe('35,0,0xaa')
     expect(lines[3]).toBe('45,0,1z0x0001')
