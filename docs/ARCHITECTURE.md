@@ -111,13 +111,15 @@ O frontend não guarda estado derivado do servidor além do necessário:
 |---|---|
 | `components/CircuitPanel.tsx` | React Flow, exportação PNG, selo de cursor |
 | `components/Inspector.tsx` | abas (propriedades, registradores, sinais, código, diagnósticos, relatório, RTL × netlist, simulação) |
-| `components/Waveform.tsx` | onda em SVG: zoom, cursor, navegação por borda |
+| `components/Waveform.tsx` | onda em SVG: zoom, cursor, navegação por borda, bits expandidos, janela de reset |
 | `circuit/layout.ts` | IR → nós e arestas, colunas e pinos |
-| `circuit/wave.ts` | leitura da onda: valor em `t`, formatação, ticks, snap |
-| `circuit/panel.ts` | altura do dock do inspetor em função do número de sinais |
+| `circuit/wave.ts` | leitura da onda: valor em `t`, formatação, ticks, snap, linhas por bit, CSV |
+| `circuit/panel.ts` | altura do dock do inspetor em função das linhas visíveis (sinais + bits) |
 
-O cursor da onda é estado de UI (`cursorNs` na store): `Waveform` escreve,
-`RtlNode` lê e mostra o valor de cada pino cuja net existe no dump. Nada disso
+O cursor da onda é estado de UI (`cursorNs` na store): `Waveform` escreve, a
+tabela também (clicar num instante) e `RtlNode` lê e mostra o valor de cada pino
+cuja net existe no dump. `waveRows` publica quantas linhas estão desenhadas
+(sinais + bits expandidos) para o dock crescer sem esconder a onda. Nada disso
 volta para o servidor; a mesma `SimulationReport` serve às duas visões.
 
 ## 6. Decisões

@@ -31,6 +31,8 @@ interface DeskState {
   simulating: boolean
   /** Time of the waveform cursor, in ns. Drives the live values on the canvas. */
   cursorNs: number | null
+  /** Visual rows in the waveform (signals + expanded bits); sizes the dock. */
+  waveRows: number
   examples: ExampleInfo[]
   health: HealthInfo | null
   files: SourceDoc[]
@@ -47,6 +49,7 @@ interface DeskState {
   setSimulation: (report: SimulationReport | null) => void
   setSimulating: (simulating: boolean) => void
   setCursorNs: (cursorNs: number | null) => void
+  setWaveRows: (waveRows: number) => void
   clear: () => void
   setExamples: (examples: ExampleInfo[]) => void
   setHealth: (health: HealthInfo) => void
@@ -65,6 +68,7 @@ export const useDeskStore = create<DeskState>((set) => ({
   simulation: null,
   simulating: false,
   cursorNs: null,
+  waveRows: 0,
   examples: [],
   health: null,
   files: [],
@@ -90,14 +94,16 @@ export const useDeskStore = create<DeskState>((set) => ({
       simulation: null,
       simulating: false,
       cursorNs: null,
+      waveRows: 0,
       error: null,
       loading: false,
     }),
 
   setSimulation: (simulation) =>
-    set({ simulation, simulating: false, cursorNs: null }),
+    set({ simulation, simulating: false, cursorNs: null, waveRows: 0 }),
   setSimulating: (simulating) => set({ simulating }),
   setCursorNs: (cursorNs) => set({ cursorNs }),
+  setWaveRows: (waveRows) => set({ waveRows }),
 
   clear: () =>
     set({
@@ -105,6 +111,7 @@ export const useDeskStore = create<DeskState>((set) => ({
       simulation: null,
       simulating: false,
       cursorNs: null,
+      waveRows: 0,
       files: [],
       selected: null,
       moduleName: null,

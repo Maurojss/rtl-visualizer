@@ -82,6 +82,18 @@ def test_unavailable_reason_distinguishes_missing_binary_from_policy():
     assert "podman is not installed" in missing
 
 
+def test_every_report_carries_the_requested_cycles_and_seed(monkeypatch):
+    """A failed run must not echo defaults the user never asked for."""
+    monkeypatch.setattr(engine.runner, "available", lambda: False)
+    report = engine.simulate(_files("mux"), "mux", cycles=40, seed=7)
+    assert report.cycles == 40
+    assert report.seed == 7
+
+    clamped = engine.simulate(_files("mux"), "mux", cycles=999, seed=-3)
+    assert clamped.cycles == engine.MAX_CYCLES
+    assert clamped.seed == 0
+
+
 def test_cycle_and_seed_are_validated_before_running(monkeypatch):
     captured = {}
 

@@ -2,6 +2,38 @@
 
 Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), semver.
 
+## [0.6.1] — 2026-12-09
+
+### Adicionado
+
+- **Bits expandidos**: clicar no nome de um barramento abre uma linha por bit,
+  derivada das mudanças do vetor (`bitChanges`, `expandRows`), MSB primeiro; o
+  painel cresce para caber as linhas novas (`waveRows` no store).
+- **Exportação CSV** da tabela por borda (`csvTable`): `t_ns`, `in_reset` e uma
+  coluna por sinal, com os mesmos valores da tela.
+- **Ciclos e semente** escolhidos na aba, com validação 2–128 / 0–2³¹−1; o
+  relatório devolve `cycles` (novo em IR 1.3.1) e `seed` efetivamente usados,
+  inclusive quando a simulação falha.
+- Clicar num instante da **tabela** move o cursor do canvas; ao voltar para a
+  onda, ela abre nesse instante.
+- Janela de **reset sombreada** na onda, para o começo em zero não ser lido como
+  comportamento do circuito.
+- `←`/`→` e `home`/`end` mantêm o cursor visível no zoom alto (rolagem
+  automática).
+
+### Corrigido
+
+- O relatório de erro/unavailable usava os valores padrão de ciclos e semente,
+  não os pedidos; agora todo desfecho carrega o pedido já limitado, com teste.
+
+### Validado
+
+- Tabela em 125 ns → canvas `count=0xb`, `add.a=0xb`; volta para a onda no
+  mesmo instante.
+- `counter` com 32 ciclos e seed 5 → 36 bordas; expandir `count` cresce o painel
+  de 100 para 204 px sem esconder linhas.
+- 119 testes de backend, 27 de frontend, `tsc` limpo.
+
 ## [0.6.0] — 2026-12-08
 
 ### Adicionado

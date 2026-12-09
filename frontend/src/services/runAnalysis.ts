@@ -74,6 +74,7 @@ export async function runSimulation(seed = 1, cycles = 24): Promise<void> {
       sandboxed: false,
       period_ns: 10,
       reset_cycles: 2,
+      cycles,
       seed,
       stimulus: 'auto',
       simulated_ns: 0,

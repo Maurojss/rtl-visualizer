@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import type { WaveSignal } from '../types/ir'
 import {
+  bitChanges,
+  csvTable,
+  expandRows,
   formatValue,
   initialCursor,
   neighbourSample,
@@ -71,6 +74,68 @@ describe('wave helpers', () => {
     } as unknown as Parameters<typeof initialCursor>[0]
     expect(initialCursor(report)).toBe(15)
     expect(initialCursor({ sample_times_ns: [] } as never)).toBeNull()
+  })
+
+  it('derives per-bit traces from the bus changes MSB-first', () => {
+    // 1010_1010 -> bit 7 = 1, bit 0 = 0
+    const bits7 = bitChanges(bus(), 7)
+    // 0000_0000 -> 1010_1010 -> 1z0x0001, with repeats collapsed
+    expect(bits7.map((c) => c.bits)).toEqual(['0', '1'])
+    const bits0 = bitChanges(bus(), 0)
+    expect(bits0.map((c) => c.bits)).toEqual(['0', '1'])
+    // 1z0x0001 -> bit 6 is z, bit 4 is x
+    expect(bitChanges(bus(), 6).slice(-1)[0]?.bits).toBe('z')
+    expect(bitChanges(bus(), 4).slice(-1)[0]?.bits).toBe('x')
+  })
+
+  it('collapses repeated bit values into one change', () => {
+    const signal: WaveSignal = {
+      ...bus(),
+      changes: [
+        { t: 0, bits: '0000', hex: '0' },
+        { t: 10, bits: '0001', hex: '1' },
+        { t: 20, bits: '0011', hex: '3' },
+      ],
+    }
+    expect(bitChanges(signal, 0).map((c) => [c.t, c.bits])).toEqual([
+      [0, '0'],
+      [10, '1'],
+    ])
+  })
+
+  it('expands a bus into one row per bit, MSB first, only when asked', () => {
+    const signals = [bus()]
+    expect(expandRows(signals, new Set()).map((r) => r.label)).toEqual(['y'])
+    const open = expandRows(signals, new Set(['y']))
+    expect(open.map((r) => r.label)).toEqual([
+      'y',
+      'y[7]',
+      'y[6]',
+      'y[5]',
+      'y[4]',
+      'y[3]',
+      'y[2]',
+      'y[1]',
+      'y[0]',
+    ])
+    expect(open[1].bit).toBe(7)
+    expect(open[1].width).toBe(1)
+    // a 1-bit signal never expands
+    const single: WaveSignal = { ...bus(), name: 'sel', width: 1 }
+    expect(expandRows([single], new Set(['sel'])).map((r) => r.label)).toEqual(['sel'])
+  })
+
+  it('writes the sampled table as CSV with reset flags', () => {
+    const report = {
+      reset_cycles: 1,
+      sample_times_ns: [5, 35, 45],
+      signals: [bus()],
+    } as unknown as Parameters<typeof csvTable>[0]
+    const lines = csvTable(report).trimEnd().split('\n')
+    expect(lines[0]).toBe('t_ns,in_reset,y[7:0]')
+    expect(lines[1]).toBe('5,1,0x00')
+    expect(lines[2]).toBe('35,0,0xaa')
+    expect(lines[3]).toBe('45,0,1z0x0001')
   })
 
   it('picks a tick step that keeps labels apart', () => {

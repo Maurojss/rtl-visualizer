@@ -8,6 +8,7 @@ import {
 import type { SimulationReport, WaveSignal } from '../types/ir'
 import { useDeskStore } from '../store/useDeskStore'
 import {
+  expandRows,
   formatValue,
   initialCursor,
   isUnknown,
@@ -16,11 +17,12 @@ import {
   tickStep,
   traceEnd,
   valueAt,
+  type WaveRow,
 } from '../circuit/wave'
 
 const AXIS_H = 22
 const ROW_H = 26
-const LABEL_W = 156
+const LABEL_W = 172
 
 const HIGH = '#22d3ee'
 const LOW = '#475569'
@@ -49,21 +51,21 @@ function signalColor(bits: string, bus: boolean): string {
 }
 
 function Trace({
-  signal,
+  row,
   rowTop,
   pixelsPerNs,
   endT,
 }: {
-  signal: WaveSignal
+  row: WaveRow
   rowTop: number
   pixelsPerNs: number
   endT: number
 }) {
   const high = rowTop + 6
-  const low = rowTop + ROW_H - 8
+  const low = rowTop + 22
   const mid = (high + low) / 2
-  const bus = signal.width > 1
-  const changes = signal.changes
+  const bus = row.bit === null && row.width > 1
+  const changes = row.changes
 
   if (!changes.length) {
     return (
@@ -90,7 +92,7 @@ function Trace({
         const y = bus ? mid : levelY(change.bits, high, low, mid)
 
         return (
-          <g key={`${signal.name}.${change.t}.${index}`}>
+          <g key={`${row.key}.${change.t}.${index}`}>
             {x1 > x0 && (
               <line
                 x1={x0}
@@ -107,9 +109,7 @@ function Trace({
               <line
                 x1={x0}
                 y1={
-                  bus
-                    ? mid
-                    : levelY(changes[index - 1].bits, high, low, mid)
+                  bus ? mid : levelY(changes[index - 1].bits, high, low, mid)
                 }
                 x2={x0}
                 y2={y}
@@ -119,7 +119,10 @@ function Trace({
                 shapeRendering="crispEdges"
               />
             )}
-            {bus && index > 0 && x1 > x0 && (
+            {/* The crossing mark means "the bus changed here"; at high zoom-out
+                the segments are a few pixels wide and the marks turn the trace
+                into noise, so they only appear when there is room. */}
+            {bus && index > 0 && x1 - x0 >= 9 && (
               <path
                 d={`M ${x0 - 4} ${mid - 4} L ${x0 + 4} ${mid + 4} M ${x0 - 4} ${mid + 4} L ${x0 + 4} ${mid - 4}`}
                 stroke={unknown ? UNKNOWN : '#94a3b8'}
@@ -136,7 +139,7 @@ function Trace({
                 fill={unknown ? UNKNOWN : '#e2e8f0'}
                 fontFamily="ui-monospace, monospace"
               >
-                {formatValue(change, signal.width)}
+                {formatValue(change, row.width)}
               </text>
             )}
           </g>
@@ -151,16 +154,28 @@ export default function Waveform({ report }: { report: SimulationReport }) {
   const plot = useRef<HTMLDivElement>(null)
   const [available, setAvailable] = useState(720)
   const [zoom, setZoom] = useState(1)
-  const [cursorT, setCursorT] = useState<number | null>(initialCursor(report))
+  const [expanded, setExpanded] = useState<Set<string>>(new Set())
+  const storedCursor = useDeskStore((state) => state.cursorNs)
   const setCursorNs = useDeskStore((state) => state.setCursorNs)
+  // A time picked in the table view must survive the switch back to the wave.
+  const [cursorT, setCursorT] = useState<number | null>(
+    storedCursor ?? initialCursor(report),
+  )
+  const setWaveRows = useDeskStore((state) => state.setWaveRows)
 
   // The canvas reads the same cursor: one time, two views.
   useEffect(() => {
     setCursorNs(cursorT)
   }, [cursorT, setCursorNs])
 
+  // Reset on a *new* report only. Running on mount would throw away a time the
+  // user picked in the table view before switching back to the wave.
+  const lastReport = useRef(report)
   useEffect(() => {
+    if (lastReport.current === report) return
+    lastReport.current = report
     setZoom(1)
+    setExpanded(new Set())
     setCursorT(initialCursor(report))
   }, [report])
 
@@ -179,14 +194,32 @@ export default function Waveform({ report }: { report: SimulationReport }) {
     () => traceEnd(report.sample_times_ns, report.signals),
     [report],
   )
+  const rows = useMemo(
+    () => expandRows(report.signals, expanded),
+    [report, expanded],
+  )
   const plotWidth = Math.max(260, (available - LABEL_W) * zoom)
   const pixelsPerNs = plotWidth / endT
   const step = tickStep(endT, pixelsPerNs)
   const ticks: number[] = []
   for (let t = 0; t <= endT + 0.001; t += step) ticks.push(Math.round(t))
 
+  // The first `reset_cycles` samples happen while reset is asserted. Shading
+  // them keeps the all-zero start from being read as circuit behaviour.
+  const resetLast = report.sample_times_ns[report.reset_cycles - 1]
+  const resetWidth =
+    report.reset_cycles > 0 && resetLast !== undefined
+      ? (resetLast - (report.sample_times_ns[0] ?? 0)) * pixelsPerNs
+      : 0
+
   const cursorX = cursorT === null ? null : cursorT * pixelsPerNs
-  const totalHeight = AXIS_H + report.signals.length * ROW_H
+  const totalHeight = AXIS_H + rows.length * ROW_H
+
+  // The dock sizes itself from this; expanding a bus therefore grows the panel
+  // instead of hiding the new rows below the fold.
+  useEffect(() => {
+    setWaveRows(rows.length)
+  }, [rows.length, setWaveRows])
 
   const setFromEvent = (clientX: number) => {
     const element = plot.current
@@ -200,13 +233,51 @@ export default function Waveform({ report }: { report: SimulationReport }) {
     setCursorT(Math.round(snapped * 2) / 2)
   }
 
+  const toggle = (name: string) => {
+    setExpanded((current) => {
+      const next = new Set(current)
+      if (next.has(name)) next.delete(name)
+      else next.add(name)
+      return next
+    })
+  }
+
+  // Keep the cursor on screen when it is moved by the keyboard: at high zoom a
+  // single step can push it outside the scroller.
+  const reveal = (t: number) => {
+    const element = scroller.current
+    if (!element) return
+    const x = LABEL_W + t * pixelsPerNs
+    const margin = 48
+    const left = element.scrollLeft
+    const right = left + element.clientWidth
+    if (x < left + margin) {
+      element.scrollLeft = Math.max(0, x - element.clientWidth / 2)
+    } else if (x > right - margin) {
+      element.scrollLeft = x - element.clientWidth / 2
+    }
+  }
+
   const onKeyDown = (event: ReactKeyboardEvent) => {
+    if (event.key === 'Home' || event.key === 'End') {
+      event.preventDefault()
+      const samples = report.sample_times_ns
+      const target = event.key === 'Home' ? samples[0] : samples[samples.length - 1]
+      if (target !== undefined) {
+        setCursorT(target)
+        reveal(target)
+      }
+      return
+    }
     if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
     event.preventDefault()
     const direction = event.key === 'ArrowRight' ? 1 : -1
     const current = cursorT ?? report.sample_times_ns[0] ?? 0
     const next = neighbourSample(current, report.sample_times_ns, direction)
-    if (next !== null) setCursorT(next)
+    if (next !== null) {
+      setCursorT(next)
+      reveal(next)
+    }
   }
 
   const cursorLabel =
@@ -264,7 +335,7 @@ export default function Waveform({ report }: { report: SimulationReport }) {
           limpar
         </button>
         <span className="ml-auto hidden text-slate-600 sm:inline">
-          clique na onda · ← → navegam nas bordas
+          clique na onda · ← → bordas · home/end · clique no nome expande o barramento
         </span>
       </div>
 
@@ -289,23 +360,50 @@ export default function Waveform({ report }: { report: SimulationReport }) {
             >
               sinal / valor
             </div>
-            {report.signals.map((signal) => {
-              const change = cursorT === null ? null : valueAt(signal, cursorT)
-              const text = formatValue(change, signal.width)
+            {rows.map((row) => {
+              const change = cursorT === null ? null : valueAt(row.signal, cursorT)
+              const text =
+                row.bit === null
+                  ? formatValue(change, row.width)
+                  : change
+                    ? change.bits[row.signal.width - 1 - row.bit] ?? 'x'
+                    : '—'
+              const expandable = row.bit === null && row.width > 1
+              const isOpen = expandable && expanded.has(row.signal.name)
               return (
                 <div
-                  key={signal.name}
-                  className="flex items-center justify-between gap-2 border-b border-slate-800/60 px-2"
+                  key={row.key}
+                  className="flex items-center gap-1 border-b border-slate-800/60 px-2"
                   style={{ height: ROW_H }}
-                  title={`${signal.role} · ${signal.width} bit(s)`}
+                  title={
+                    row.bit === null
+                      ? `${row.signal.role} · ${row.width} bit(s)`
+                      : `bit ${row.bit} de ${row.signal.name}`
+                  }
                 >
+                  {expandable ? (
+                    <button
+                      onClick={() => toggle(row.signal.name)}
+                      aria-expanded={isOpen}
+                      aria-label={`${isOpen ? 'recolher' : 'expandir'} ${row.label}`}
+                      className="w-3 shrink-0 text-[9px] text-slate-500 hover:text-cyan-200"
+                    >
+                      {isOpen ? '▾' : '▸'}
+                    </button>
+                  ) : (
+                    <span className="w-3 shrink-0" />
+                  )}
                   <span
-                    className={`truncate font-mono text-[10px] ${ROLE_STYLE[signal.role]}`}
+                    className={`truncate font-mono text-[10px] ${
+                      row.bit === null
+                        ? ROLE_STYLE[row.signal.role]
+                        : 'pl-2 text-slate-500'
+                    }`}
                   >
-                    {signal.name}
+                    {row.label}
                   </span>
                   <span
-                    className={`shrink-0 font-mono text-[9px] ${
+                    className={`ml-auto shrink-0 font-mono text-[9px] ${
                       text.includes('x') || text.includes('z')
                         ? 'text-rose-300'
                         : 'text-slate-400'
@@ -377,10 +475,34 @@ export default function Waveform({ report }: { report: SimulationReport }) {
                 />
               ))}
 
-              {report.signals.map((signal, index) => {
+              {resetWidth > 0 && (
+                <g>
+                  <rect
+                    x={0}
+                    y={AXIS_H}
+                    width={resetWidth}
+                    height={totalHeight - AXIS_H}
+                    fill="rgba(244, 63, 94, 0.06)"
+                  />
+                  {resetWidth > 44 && (
+                    <text
+                      x={resetWidth - 4}
+                      y={AXIS_H + 9}
+                      textAnchor="end"
+                      fontSize={8}
+                      fill="#7f3346"
+                      fontFamily="ui-monospace, monospace"
+                    >
+                      reset
+                    </text>
+                  )}
+                </g>
+              )}
+
+              {rows.map((row, index) => {
                 const rowTop = AXIS_H + index * ROW_H
                 return (
-                  <g key={signal.name}>
+                  <g key={row.key}>
                     <line
                       x1={0}
                       y1={rowTop + ROW_H}
@@ -390,7 +512,7 @@ export default function Waveform({ report }: { report: SimulationReport }) {
                       shapeRendering="crispEdges"
                     />
                     <Trace
-                      signal={signal}
+                      row={row}
                       rowTop={rowTop}
                       pixelsPerNs={pixelsPerNs}
                       endT={endT}

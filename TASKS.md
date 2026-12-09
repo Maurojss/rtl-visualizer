@@ -68,6 +68,13 @@ Formato: `[P]` prioridade (1 maior), `[área]`. Tarefa só fecha com evidência.
       despejada não recebe valor inventado
 - [x] `[P2][env]` `scripts/stop.sh` encerra API e UI por linha de comando
       (porta não basta dentro de user namespace)
+- [x] `[P1][ui]` barramento expandido bit a bit, janela de reset sombreada e
+      rolagem que mantém o cursor visível. Evidência: `circuit/wave.test.ts`
+      (12 casos) e captura `counter-simulation.png`
+- [x] `[P1][ui]` ciclos e semente na aba, `cycles` no relatório (IR 1.3.1),
+      exportação CSV e clique na tabela movendo o cursor do canvas
+- [x] `[P2][qa]` relatório de erro carrega os valores pedidos, não os padrões
+      (`test_every_report_carries_the_requested_cycles_and_seed`)
 
 ## Bloqueado
 

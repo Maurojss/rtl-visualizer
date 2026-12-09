@@ -12,8 +12,11 @@ export const DEFAULT_PANEL_HEIGHT = 256
 export function inspectorHeight(
   tab: string,
   simulation: SimulationReport | null,
+  rows?: number,
 ): number {
   if (tab !== 'simulation') return DEFAULT_PANEL_HEIGHT
-  const rows = simulation?.status === 'ok' ? simulation.signals.length : 0
-  return rows ? Math.min(480, 268 + rows * 26) : 236
+  const signals = simulation?.status === 'ok' ? simulation.signals.length : 0
+  // Expanded buses add rows; the caller publishes how many are on screen.
+  const count = rows && rows > signals ? rows : signals
+  return count ? Math.min(560, 268 + count * 26) : 236
 }

@@ -23,6 +23,7 @@ function report(signals: number): SimulationReport {
     enable: null,
     period_ns: 10,
     reset_cycles: 2,
+    cycles: 8,
     seed: 1,
     stimulus: 'auto',
     simulated_ns: 100,
@@ -45,7 +46,14 @@ describe('inspector panel height', () => {
   })
 
   it('caps and lets the trace scroll past the cap', () => {
-    expect(inspectorHeight('simulation', report(40))).toBe(480)
+    expect(inspectorHeight('simulation', report(40))).toBe(560)
+    expect(inspectorHeight('simulation', report(40), 64)).toBe(560)
+  })
+
+  it('grows when buses are expanded past the signal count', () => {
+    expect(inspectorHeight('simulation', report(4), 8)).toBe(268 + 8 * 26)
+    // Rows can never shrink the panel below the signal count.
+    expect(inspectorHeight('simulation', report(8), 3)).toBe(268 + 8 * 26)
   })
 
   it('does not grow for a failed simulation', () => {

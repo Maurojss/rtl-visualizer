@@ -13,10 +13,10 @@ foram medidas em 2026-12-07, antes dessa quebra. Máquina: Linux, Python 3.11.2,
 
 | Verificação | Comando | Resultado |
 |---|---|---|
-| Testes backend (host) | `cd backend && .venv/bin/python -m pytest -q` | **118 passed, 1 skipped** (sandbox: podman sem `crun`) |
-| Testes backend (toolbox, Yosys 0.66, Icarus 13) | `toolbox run ... .venv-tb/bin/python -m pytest -q` | **118 passed, 1 skipped** (sem podman dentro do container) |
+| Testes backend (host) | `cd backend && .venv/bin/python -m pytest -q` | **119 passed, 1 skipped** (sandbox: podman sem `crun`) |
+| Testes backend (toolbox, Yosys 0.66, Icarus 13) | `toolbox run ... .venv-tb/bin/python -m pytest -q` | **119 passed, 1 skipped** (sem podman dentro do container) |
 | Tipos frontend | `cd frontend && npm run typecheck` | sem erros |
-| Testes frontend | `cd frontend && npm run test` | **22 passed** |
+| Testes frontend | `cd frontend && npm run test` | **27 passed** |
 | Build produção | `cd frontend && npx vite build` | `dist/` gerado, 384 kB JS |
 | API viva | `curl /api/health` | `200`, `yosys.available=true`, `sandbox.ready=true`, `slang=12.2.0` |
 | Análise via HTTP | `curl -F files=@examples/counter/counter.sv /api/analyze` | `200`, `count` 4b `DFFR`, netlist Yosys de 6 componentes |
@@ -48,7 +48,7 @@ foram medidas em 2026-12-07, antes dessa quebra. Máquina: Linux, Python 3.11.2,
 | Diff RTL × netlist | pronto | `app/analyzers/crosscheck.py`; `SV3001`–`SV3004`; 7 exemplos `ok` em `test_crosscheck.py` |
 | Sandbox de execução | validado | podman rootless, rede desligada, rootfs read-only |
 | Simulação funcional (fase A) | pronto | `app/simulation/`; aba **Simulação**; `tests/test_simulation.py` |
-| Formas de onda interativas | pronto | `components/Waveform.tsx` + `circuit/wave.ts`; zoom, cursor, `←`/`→` |
+| Formas de onda interativas | pronto | `components/Waveform.tsx` + `circuit/wave.ts`; zoom, cursor, `←`/`→`, bits expandidos, janela de reset, CSV |
 | Cursor de tempo no canvas | pronto | `liveValues` em `RtlNode`; pino sem dump fica sem valor |
 | Temporização pós-síntese | não iniciado | — |
 | Mapeamento tecnológico | não iniciado | — |

@@ -1,4 +1,4 @@
-# Modelo de dados — IR v1.3.0
+# Modelo de dados — IR v1.3.1
 
 Contrato entre análise, API e interface. Implementado em
 `backend/app/models/ir.py`. Versão reportada em `AnalysisResult.ir_version`.
@@ -7,7 +7,7 @@ Contrato entre análise, API e interface. Implementado em
 
 ```json
 {
-  "ir_version": "1.3.0",
+  "ir_version": "1.3.1",
   "project": { "name": "counter", "top_module": "counter", "files": ["counter.sv"] },
   "modules": [ ... ],
   "diagnostics": [ ... ],
@@ -249,6 +249,7 @@ absorver o mux de enable dentro de um `$dffe` ou fundir muxes equivalentes.
   "enable": null,
   "period_ns": 10,
   "reset_cycles": 2,
+  "cycles": 10,
   "seed": 1,
   "stimulus": "auto",
   "simulated_ns": 270,
@@ -274,6 +275,10 @@ preservados em `bits`; nesse caso `hex` é `null` — nunca zero.
 
 `stimulus="auto"` é uma promessa: o testbench só conhece portas, larguras e o
 clock/reset/enable inferidos. Ele não conhece o protocolo do circuito.
+
+`cycles` é o número de ciclos de dados que o testbench realmente dirigiu, para
+o consumidor não ter de deduzi-lo de `sample_times_ns`. `1.3.1` só acrescentou
+esse campo; nada mudou de significado.
 
 `status`: `ok | unavailable | error`. Sem simulador, `unavailable` com o motivo.
 `SimulationReport` é devolvido por `POST /api/simulate` como corpo próprio — a

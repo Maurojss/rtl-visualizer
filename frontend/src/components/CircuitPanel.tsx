@@ -39,7 +39,8 @@ function Canvas() {
   const simulation = useDeskStore((s) => s.simulation)
   const live = simulation?.status === 'ok' && cursorNs !== null
   const tab = useDeskStore((s) => s.tab)
-  const panelHeight = inspectorHeight(tab, simulation)
+  const waveRows = useDeskStore((s) => s.waveRows)
+  const panelHeight = inspectorHeight(tab, simulation, waveRows)
 
   const { fitView } = useReactFlow()
   const wrapper = useRef<HTMLDivElement>(null)

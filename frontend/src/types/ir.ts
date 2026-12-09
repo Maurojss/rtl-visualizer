@@ -174,6 +174,8 @@ export interface SimulationReport {
   enable?: string | null
   period_ns: number
   reset_cycles: number
+  /** Number of data cycles the testbench drove. */
+  cycles: number
   seed: number
   stimulus: string
   simulated_ns: number

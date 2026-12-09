@@ -24,6 +24,27 @@ def simulate(
     cycles: int = testbench.DEFAULT_CYCLES,
     seed: int = testbench.DEFAULT_SEED,
 ) -> SimulationReport:
+    """Simulate the design and record what was requested on every outcome.
+
+    A failure report is still a report about *this* request: it must carry the
+    clamped cycle count and seed so the UI does not show defaults the user never
+    asked for. ``_simulate`` does the work; this wrapper stamps the request.
+    """
+    clamped_cycles = max(MIN_CYCLES, min(MAX_CYCLES, int(cycles)))
+    clamped_seed = max(0, min(2**31 - 1, int(seed)))
+    report = _simulate(files, project_name, top_module, clamped_cycles, clamped_seed)
+    report.cycles = clamped_cycles
+    report.seed = clamped_seed
+    return report
+
+
+def _simulate(
+    files: list[tuple[str, str]],
+    project_name: str,
+    top_module: str | None,
+    cycles: int,
+    seed: int,
+) -> SimulationReport:
     """Simulate the design with automatic stimulus and return a trace.
 
     The structural analysis is run again here without synthesis: the simulator
@@ -31,9 +52,6 @@ def simulate(
     invoked) and keeps this endpoint independent from the synthesis path.
     """
     from ..analyzers.engine import AnalysisLimitError, analyze_sources
-
-    cycles = max(MIN_CYCLES, min(MAX_CYCLES, int(cycles)))
-    seed = max(0, min(2**31 - 1, int(seed)))
 
     if not runner.available():
         return unavailable(_unavailable_reason(runner.probe()))
@@ -136,6 +154,7 @@ def simulate(
         enable=bench.enable,
         period_ns=bench.period_ns,
         reset_cycles=bench.reset_cycles,
+        cycles=bench.cycles,
         seed=seed,
         stimulus="auto",
         simulated_ns=sample_times[-1] - sample_times[0],

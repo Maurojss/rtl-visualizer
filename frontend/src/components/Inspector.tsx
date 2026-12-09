@@ -1,6 +1,6 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { CrossCheckItem, Diagnostic, WaveSignal } from '../types/ir'
-import { formatValue, valueAt } from '../circuit/wave'
+import { csvTable, formatValue, valueAt } from '../circuit/wave'
 import { inspectorHeight } from '../circuit/panel'
 import Waveform from './Waveform'
 import { runSimulation } from '../services/runAnalysis'
@@ -457,36 +457,92 @@ const ROLE_STYLE: Record<WaveSignal['role'], string> = {
   output: 'text-emerald-300',
 }
 
+function simulandoLabel(simulating: boolean, idle: string): string {
+  return simulating ? 'simulando…' : idle
+}
+
+const MIN_CYCLES = 2
+const MAX_CYCLES = 128
+
 function Simulation() {
   const simulation = useDeskStore((s) => s.simulation)
   const simulating = useDeskStore((s) => s.simulating)
   const result = useDeskStore((s) => s.result)
+  const cursorNs = useDeskStore((s) => s.cursorNs)
+  const setCursorNs = useDeskStore((s) => s.setCursorNs)
   const [mode, setMode] = useState<'wave' | 'table'>('wave')
+  const [cycles, setCycles] = useState(simulation?.cycles || 24)
+  const [seed, setSeed] = useState(simulation?.seed ?? 1)
+
+  // A finished run is the truth: the inputs reflect what was actually simulated.
+  useEffect(() => {
+    if (!simulation) return
+    if (simulation.cycles) setCycles(simulation.cycles)
+    setSeed(simulation.seed)
+  }, [simulation])
 
   if (!result) return null
 
-  const start = (seed: number) => {
-    void runSimulation(seed)
+  const start = (nextSeed = seed, nextCycles = cycles) => {
+    void runSimulation(
+      Math.max(0, Math.min(2 ** 31 - 1, Math.trunc(nextSeed) || 0)),
+      Math.max(MIN_CYCLES, Math.min(MAX_CYCLES, Math.trunc(nextCycles) || 24)),
+    )
+  }
+
+  const downloadCsv = () => {
+    const csv = csvTable(simulation as NonNullable<typeof simulation>)
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' })
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = `${simulation?.module ?? 'sim'}-seed${simulation?.seed ?? 0}.csv`
+    link.click()
+    URL.revokeObjectURL(url)
   }
 
   if (!simulation) {
     return (
       <div className="p-4">
         <p className="max-w-3xl text-[11px] leading-relaxed text-slate-400">
-          A simulação usa o <span className="text-slate-200">Icarus Verilog</span> num
-          container isolado para gerar uma forma de onda real. O estímulo é automático:
-          clock de 10 ns, dois ciclos de reset e entradas pseudoaleatórias com semente
-          fixa. Ele <span className="text-slate-200">não conhece o protocolo</span> do
-          seu circuito — um handshake ou uma memória inicializada precisariam de um
+          A simulação usa o <span className="text-slate-200">Icarus Verilog</span> (num
+          container isolado quando a imagem está disponível) para gerar uma forma de
+          onda real. O estímulo é automático: clock de 10 ns, dois ciclos de reset e
+          entradas pseudoaleatórias com semente fixa. Ele{' '}
+          <span className="text-slate-200">não conhece o protocolo</span> do seu
+          circuito — um handshake ou uma memória inicializada precisariam de um
           testbench escrito à mão.
         </p>
-        <button
-          onClick={() => start(1)}
-          disabled={simulating}
-          className="mt-3 rounded border border-emerald-500/50 bg-emerald-500/10 px-3 py-1 font-mono text-[11px] text-emerald-200 disabled:cursor-wait disabled:opacity-50"
-        >
-          {simulating ? 'simulando…' : 'simular agora (seed 1)'}
-        </button>
+        <div className="mt-3 flex flex-wrap items-center gap-2 font-mono text-[10px] text-slate-500">
+          <label className="flex items-center gap-1">
+            ciclos
+            <input
+              type="number"
+              min={MIN_CYCLES}
+              max={MAX_CYCLES}
+              value={cycles}
+              onChange={(event) => setCycles(Number(event.target.value))}
+              className="w-14 rounded border border-slate-700 bg-slate-950 px-1 py-0.5 text-slate-200 outline-none focus:border-cyan-500/50"
+            />
+          </label>
+          <label className="flex items-center gap-1">
+            semente
+            <input
+              type="number"
+              min={0}
+              value={seed}
+              onChange={(event) => setSeed(Number(event.target.value))}
+              className="w-20 rounded border border-slate-700 bg-slate-950 px-1 py-0.5 text-slate-200 outline-none focus:border-cyan-500/50"
+            />
+          </label>
+          <button
+            onClick={() => start()}
+            disabled={simulating}
+            className="rounded border border-emerald-500/50 bg-emerald-500/10 px-3 py-1 text-emerald-200 disabled:cursor-wait disabled:opacity-50"
+          >
+            {simulandoLabel(simulating, 'simular agora')}
+          </button>
+        </div>
       </div>
     )
   }
@@ -520,36 +576,81 @@ function Simulation() {
           </>
         )}
         <div className="ml-auto flex items-center gap-2">
-          <div className="flex items-center gap-0.5 rounded border border-slate-800 p-0.5 font-mono text-[10px]">
-            <button
-              onClick={() => setMode('wave')}
-              className={`rounded px-2 py-0.5 ${
-                mode === 'wave'
-                  ? 'bg-cyan-500/15 text-cyan-200'
-                  : 'text-slate-500 hover:text-slate-300'
-              }`}
-            >
-              onda
-            </button>
-            <button
-              onClick={() => setMode('table')}
-              className={`rounded px-2 py-0.5 ${
-                mode === 'table'
-                  ? 'bg-cyan-500/15 text-cyan-200'
-                  : 'text-slate-500 hover:text-slate-300'
-              }`}
-            >
-              tabela
-            </button>
-          </div>
+          {simulation.status === 'ok' && (
+            <>
+              <div className="flex items-center gap-0.5 rounded border border-slate-800 p-0.5 font-mono text-[10px]">
+                <button
+                  onClick={() => setMode('wave')}
+                  className={`rounded px-2 py-0.5 ${
+                    mode === 'wave'
+                      ? 'bg-cyan-500/15 text-cyan-200'
+                      : 'text-slate-500 hover:text-slate-300'
+                  }`}
+                >
+                  onda
+                </button>
+                <button
+                  onClick={() => setMode('table')}
+                  className={`rounded px-2 py-0.5 ${
+                    mode === 'table'
+                      ? 'bg-cyan-500/15 text-cyan-200'
+                      : 'text-slate-500 hover:text-slate-300'
+                  }`}
+                >
+                  tabela
+                </button>
+              </div>
+              <button
+                onClick={downloadCsv}
+                title="baixar a tabela por borda em CSV"
+                className="rounded border border-slate-700 px-2 py-0.5 font-mono text-[10px] text-slate-400 hover:border-cyan-500/50 hover:text-cyan-200"
+              >
+                CSV
+              </button>
+            </>
+          )}
           <button
-            onClick={() => start(simulation.seed + 1)}
+            onClick={() => start(seed + 1)}
             disabled={simulating}
             className="rounded border border-slate-700 px-2 py-0.5 font-mono text-[10px] text-slate-400 hover:border-emerald-500/50 hover:text-emerald-200 disabled:cursor-wait disabled:opacity-50"
           >
-            {simulating ? 'simulando…' : 'outra seed'}
+            {simulandoLabel(simulating, 'outra seed')}
           </button>
         </div>
+      </div>
+
+      <div className="mb-2 flex flex-wrap items-center gap-2 font-mono text-[10px] text-slate-500">
+        <label className="flex items-center gap-1">
+          ciclos
+          <input
+            type="number"
+            min={MIN_CYCLES}
+            max={MAX_CYCLES}
+            value={cycles}
+            onChange={(event) => setCycles(Number(event.target.value))}
+            className="w-14 rounded border border-slate-700 bg-slate-950 px-1 py-0.5 text-slate-200 outline-none focus:border-cyan-500/50"
+          />
+        </label>
+        <label className="flex items-center gap-1">
+          semente
+          <input
+            type="number"
+            min={0}
+            value={seed}
+            onChange={(event) => setSeed(Number(event.target.value))}
+            className="w-20 rounded border border-slate-700 bg-slate-950 px-1 py-0.5 text-slate-200 outline-none focus:border-cyan-500/50"
+          />
+        </label>
+        <button
+          onClick={() => start()}
+          disabled={simulating}
+          className="rounded border border-emerald-500/50 bg-emerald-500/10 px-2 py-0.5 text-emerald-200 hover:bg-emerald-500/15 disabled:cursor-wait disabled:opacity-50"
+        >
+          {simulandoLabel(simulating, 'simular')}
+        </button>
+        <span className="text-slate-600">
+          {MIN_CYCLES}–{MAX_CYCLES} ciclos de dados · mesmo par (semente, ciclos) dá a mesma onda
+        </span>
       </div>
 
       {simulation.message && (
@@ -594,13 +695,26 @@ function Simulation() {
             <tbody>
               {simulation.sample_times_ns.map((t, index) => {
                 const inReset = index < simulation.reset_cycles
+                const active = cursorNs === t
                 return (
                   <tr
                     key={t}
-                    className={inReset ? 'bg-rose-500/5' : 'odd:bg-slate-900/30'}
+                    className={
+                      active
+                        ? 'bg-amber-500/10 ring-1 ring-inset ring-amber-500/40'
+                        : inReset
+                          ? 'bg-rose-500/5'
+                          : 'odd:bg-slate-900/30'
+                    }
                   >
                     <td className="sticky left-0 z-10 w-24 whitespace-nowrap border-b border-slate-800/60 bg-inherit px-2 py-0.5 text-slate-500">
-                      {t}
+                      <button
+                        onClick={() => setCursorNs(t)}
+                        title="usar este instante como cursor (o canvas mostra os valores)"
+                        className="rounded px-0.5 text-left hover:bg-amber-500/10 hover:text-amber-200"
+                      >
+                        {t}
+                      </button>
                       {inReset && <span className="ml-1 text-rose-400">reset</span>}
                     </td>
                     {simulation.signals.map((signal) => {
@@ -763,7 +877,8 @@ export default function Inspector() {
   const tab = useDeskStore((s) => s.tab)
   const setTab = useDeskStore((s) => s.setTab)
   const simulation = useDeskStore((s) => s.simulation)
-  const panelHeight = inspectorHeight(tab, simulation)
+  const waveRows = useDeskStore((s) => s.waveRows)
+  const panelHeight = inspectorHeight(tab, simulation, waveRows)
 
   return (
     <div

@@ -115,3 +115,92 @@ export function liveValues(
   }
   return values
 }
+
+/** One visual row of the waveform: a signal, or one bit of an expanded bus. */
+export interface WaveRow {
+  key: string
+  signal: WaveSignal
+  /** null on the bus row itself, otherwise the bit index (0 = LSB). */
+  bit: number | null
+  label: string
+  width: number
+  changes: WaveChange[]
+}
+
+/**
+ * Per-bit trace derived from a bus: the bus changes carry the whole vector, so
+ * a bit is the character at `width - 1 - bit` of each change.
+ */
+export function bitChanges(signal: WaveSignal, bit: number): WaveChange[] {
+  const out: WaveChange[] = []
+  for (const change of signal.changes) {
+    const index = change.bits.length - 1 - bit
+    const value =
+      index >= 0 && index < change.bits.length ? change.bits[index] : 'x'
+    const last = out[out.length - 1]
+    if (last && last.bits === value) continue
+    out.push({ t: change.t, bits: value, hex: null })
+  }
+  return out
+}
+
+/**
+ * Rows to draw. A bus expands MSB-first, matching how the pin is named
+ * (`y[7:0]`), and only when its name is in `expanded`.
+ */
+export function expandRows(
+  signals: WaveSignal[],
+  expanded: Set<string>,
+): WaveRow[] {
+  const rows: WaveRow[] = []
+  for (const signal of signals) {
+    rows.push({
+      key: signal.name,
+      signal,
+      bit: null,
+      label: signal.name,
+      width: signal.width,
+      changes: signal.changes,
+    })
+    if (signal.width > 1 && expanded.has(signal.name)) {
+      for (let bit = signal.width - 1; bit >= 0; bit -= 1) {
+        rows.push({
+          key: `${signal.name}[${bit}]`,
+          signal,
+          bit,
+          label: `${signal.name}[${bit}]`,
+          width: 1,
+          changes: bitChanges(signal, bit),
+        })
+      }
+    }
+  }
+  return rows
+}
+
+/**
+ * The sampled table as CSV: one row per clock edge, one column per signal.
+ *
+ * Values are exactly what the interface shows (`0x22`, `1`, `0`, `x`), plus a
+ * `reset` column so the reset cycles stay identifiable outside the UI.
+ */
+export function csvTable(report: SimulationReport): string {
+  const header = [
+    't_ns',
+    'in_reset',
+    ...report.signals.map((signal) =>
+      signal.width > 1 ? `${signal.name}[${signal.width - 1}:0]` : signal.name,
+    ),
+  ]
+  const lines = [header.join(',')]
+  report.sample_times_ns.forEach((time, index) => {
+    const cells = report.signals.map((signal) => {
+      const change = valueAt(signal, time)
+      return change ? formatValue(change, signal.width) : ''
+    })
+    lines.push(
+      [String(time), index < report.reset_cycles ? '1' : '0', ...cells].join(','),
+    )
+  })
+  return `${lines.join('\n')}\n`
+}

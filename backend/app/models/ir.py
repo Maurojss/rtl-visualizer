@@ -18,7 +18,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field, model_validator
 
-IR_VERSION = "1.3.0"
+IR_VERSION = "1.3.1"
 
 
 # --------------------------------------------------------------------------- #
@@ -329,6 +329,7 @@ class SimulationReport(BaseModel):
     enable: str | None = None
     period_ns: int = 10
     reset_cycles: int = 2
+    cycles: int = 0
     seed: int = 1
     stimulus: str = "auto"
     simulated_ns: int = 0

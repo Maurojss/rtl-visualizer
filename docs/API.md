@@ -73,7 +73,7 @@ Resposta 200 — trecho:
 
 ```json
 {
-  "ir_version": "1.3.0",
+  "ir_version": "1.3.1",
   "project": { "name": "counter-demo", "top_module": "counter", "files": ["counter.sv"] },
   "modules": [{
     "name": "counter",
