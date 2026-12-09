@@ -28,23 +28,62 @@ export function pinOffset(component: Component, pin: string): number {
   return HEADER + PIN_ROW / 2 + index * PIN_ROW
 }
 
-/** Longest-path layering, capped so register feedback loops cannot run away. */
+/**
+ * Longest-path layering over the acyclic part of the graph.
+ *
+ * A register feeding combinational logic that feeds the register back is a
+ * cycle. Relaxing edge by edge would push that loop one column per pass until
+ * the cap, making the whole graph unreadably wide (the FSM did exactly that).
+ * So back edges found by DFS are dropped for layering, and the rest is
+ * topologically sorted; feedback remains visible as an edge, it just no longer
+ * decides the column.
+ */
 function computeDepths(mod: Module): Map<string, number> {
-  const depth = new Map<string, number>()
-  for (const c of mod.components) depth.set(c.id, 0)
-  const limit = Math.min(mod.components.length, 64)
+  const ids = new Set(mod.components.map((c) => c.id))
+  const edges = mod.connections.filter(
+    (c) => ids.has(c.src.component) && ids.has(c.dst.component),
+  )
+  const color = new Map<string, 0 | 1 | 2>()
+  for (const id of ids) color.set(id, 0)
+  const forward: Array<[string, string]> = []
 
-  for (let iter = 0; iter < limit; iter++) {
-    let changed = false
-    for (const conn of mod.connections) {
-      if (!depth.has(conn.src.component) || !depth.has(conn.dst.component)) continue
-      const candidate = (depth.get(conn.src.component) ?? 0) + 1
-      if (candidate > (depth.get(conn.dst.component) ?? 0) && candidate <= limit) {
-        depth.set(conn.dst.component, candidate)
-        changed = true
-      }
+  const visit = (node: string) => {
+    color.set(node, 1)
+    for (const conn of edges) {
+      if (conn.src.component !== node) continue
+      const next = conn.dst.component
+      if (color.get(next) === 1) continue // back edge: feedback, not depth
+      if (color.get(next) === 0) visit(next)
+      forward.push([node, next])
     }
-    if (!changed) break
+    color.set(node, 2)
+  }
+
+  // Declaration order keeps the result deterministic.
+  for (const component of mod.components) {
+    if (color.get(component.id) === 0) visit(component.id)
+  }
+
+  const depth = new Map<string, number>()
+  const indegree = new Map<string, number>()
+  for (const id of ids) {
+    depth.set(id, 0)
+    indegree.set(id, 0)
+  }
+  for (const [, dst] of forward) indegree.set(dst, (indegree.get(dst) ?? 0) + 1)
+
+  const queue = mod.components
+    .filter((c) => (indegree.get(c.id) ?? 0) === 0)
+    .map((c) => c.id)
+  while (queue.length) {
+    const src = queue.shift() as string
+    for (const [from, to] of forward) {
+      if (from !== src) continue
+      depth.set(to, Math.max(depth.get(to) ?? 0, (depth.get(src) ?? 0) + 1))
+      const next = (indegree.get(to) ?? 0) - 1
+      indegree.set(to, next)
+      if (next === 0) queue.push(to)
+    }
   }
   return depth
 }

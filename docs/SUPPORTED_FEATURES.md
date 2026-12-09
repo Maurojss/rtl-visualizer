@@ -92,6 +92,7 @@ Na aba **Simulação** os dados aparecem de duas formas, sobre o mesmo
 | onda | barramentos como faixa com valor, bits como nível, `x`/`z` tracejado; zoom 1–24×, cursor arrastável, `←`/`→` por borda, janela de reset sombreada, barramento expandido bit a bit |
 | tabela | uma linha por borda amostrada, com reset destacado; clicar num instante move o cursor do canvas; exportação CSV |
 | controles | ciclos (2–128) e semente escolhidos antes de simular; o relatório devolve os dois valores efetivamente usados |
+| interno | registradores e redes internas do dump entram na onda e no canvas (`role=internal`); sem dump, sem rótulo |
 | canvas | o cursor acende o valor de cada pino ligado a uma net do dump; net não despejada fica sem rótulo |
 
 O que ele **não** faz, e a interface diz:

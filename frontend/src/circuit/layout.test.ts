@@ -136,6 +136,50 @@ describe('buildGraph', () => {
   })
 })
 
+describe('feedback loops', () => {
+  it('does not push a register loop one column per pass', () => {
+    // q -> add -> q.D is a real accumulator loop. It must not inflate depth:
+    // the whole graph has four nodes, so a readable layout stays narrow.
+    const mod = makeModule()
+    mod.connections = [
+      {
+        id: 'loop.in',
+        src: { component: 'demo.$in.a', pin: 'out' },
+        dst: { component: 'demo.$op1', pin: 'a' },
+        net: 'a',
+        width: 4,
+      },
+      {
+        id: 'loop.q',
+        src: { component: 'demo.q', pin: 'Q' },
+        dst: { component: 'demo.$op1', pin: 'b' },
+        net: 'q',
+        width: 4,
+      },
+      {
+        id: 'loop.d',
+        src: { component: 'demo.$op1', pin: 'y' },
+        dst: { component: 'demo.q', pin: 'D' },
+        net: 'sum',
+        width: 4,
+      },
+      {
+        id: 'loop.out',
+        src: { component: 'demo.q', pin: 'Q' },
+        dst: { component: 'demo.$out.q', pin: 'in' },
+        net: 'q',
+        width: 4,
+      },
+    ]
+    const { nodes } = buildGraph(mod, new Set(), null)
+    const maxX = Math.max(...nodes.map((n) => n.position.x))
+    expect(maxX).toBeLessThan(4 * 400)
+    const x = (id: string) => nodes.find((n) => n.id === id)!.position.x
+    expect(x('demo.$in.a')).toBeLessThan(x('demo.$op1'))
+    expect(x('demo.$op1')).toBeLessThan(x('demo.$out.q'))
+  })
+})
+
 describe('geometry', () => {
   const mod = makeModule()
   const add = mod.components[1]

@@ -6,6 +6,7 @@ from ..models.ir import (
     Diagnostic,
     PortDirection,
     Severity,
+    SignalKind,
     SimulationReport,
     WaveChange,
     WaveSignal,
@@ -15,6 +16,9 @@ from . import runner, testbench, vcd
 MAX_CYCLES = 128
 MIN_CYCLES = 2
 MAX_TESTBENCH_CHARS = 16_000
+# Internal wires are useful (FSM state, datapath nets) but a huge design must
+# not turn the report into a dump of every temporary. Registers come first.
+MAX_INTERNAL_SIGNALS = 48
 
 
 def simulate(
@@ -134,12 +138,45 @@ def _simulate(
                 width=port.width,
                 direction=port.direction,
                 role=role,
-                changes=[
-                    WaveChange(t=stamp, bits=bits, hex=vcd.as_hex(bits))
-                    for stamp, bits in trace
-                ],
+                changes=_wave_changes(trace),
             )
         )
+
+    port_names = {port.name for port in module.ports}
+    internal = [
+        signal
+        for signal in module.signals
+        if signal.name not in port_names and signal.kind != SignalKind.PARAM
+    ]
+    internal.sort(key=lambda signal: 0 if signal.kind == SignalKind.REG else 1)
+    shown = 0
+    for signal in internal:
+        if shown >= MAX_INTERNAL_SIGNALS:
+            diagnostics.append(
+                Diagnostic(
+                    severity=Severity.WARNING,
+                    code="SV4006",
+                    message=(
+                        f"more than {MAX_INTERNAL_SIGNALS} internal signals carry "
+                        "data; the waveform shows the first ones (registers first)"
+                    ),
+                )
+            )
+            break
+        trace = parsed.changes(prefix + signal.name)
+        if not trace:
+            # A net the simulator did not dump is not invented; the canvas keeps
+            # it unlabelled.
+            continue
+        signals.append(
+            WaveSignal(
+                name=signal.name,
+                width=max(1, signal.width),
+                role="internal",
+                changes=_wave_changes(trace),
+            )
+        )
+        shown += 1
 
     return SimulationReport(
         tool="iverilog",
@@ -195,6 +232,13 @@ def _unavailable_reason(info: dict) -> str:
         + "; ".join(parts)
         + ". The structural views do not depend on this."
     )
+
+
+def _wave_changes(trace: list[tuple[int, str]]) -> list[WaveChange]:
+    return [
+        WaveChange(t=stamp, bits=bits, hex=vcd.as_hex(bits))
+        for stamp, bits in trace
+    ]
 
 
 def _summary(bench: testbench.Testbench, rows: int) -> str:

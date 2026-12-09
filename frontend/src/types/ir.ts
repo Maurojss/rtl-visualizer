@@ -156,8 +156,9 @@ export interface WaveChange {
 export interface WaveSignal {
   name: string
   width: number
-  direction: 'input' | 'output' | 'inout'
-  role: 'clock' | 'reset' | 'enable' | 'input' | 'output'
+  /** Absent/null for internal signals, which are not ports. */
+  direction?: 'input' | 'output' | 'inout' | null
+  role: 'clock' | 'reset' | 'enable' | 'input' | 'output' | 'internal'
   changes: WaveChange[]
 }
 

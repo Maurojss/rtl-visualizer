@@ -18,7 +18,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field, model_validator
 
-IR_VERSION = "1.3.1"
+IR_VERSION = "1.3.2"
 
 
 # --------------------------------------------------------------------------- #
@@ -304,8 +304,12 @@ class WaveChange(BaseModel):
 class WaveSignal(BaseModel):
     name: str
     width: int = 1
-    direction: PortDirection = PortDirection.INPUT
-    role: Literal["clock", "reset", "enable", "input", "output"] = "input"
+    direction: PortDirection | None = Field(
+        default=None, description="None for internal signals, which are not ports."
+    )
+    role: Literal[
+        "clock", "reset", "enable", "input", "output", "internal"
+    ] = "input"
     changes: list[WaveChange] = Field(default_factory=list)
 
 

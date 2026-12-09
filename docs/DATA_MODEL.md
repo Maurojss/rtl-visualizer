@@ -1,4 +1,4 @@
-# Modelo de dados — IR v1.3.1
+# Modelo de dados — IR v1.3.2
 
 Contrato entre análise, API e interface. Implementado em
 `backend/app/models/ir.py`. Versão reportada em `AnalysisResult.ir_version`.
@@ -7,7 +7,7 @@ Contrato entre análise, API e interface. Implementado em
 
 ```json
 {
-  "ir_version": "1.3.1",
+  "ir_version": "1.3.2",
   "project": { "name": "counter", "top_module": "counter", "files": ["counter.sv"] },
   "modules": [ ... ],
   "diagnostics": [ ... ],
@@ -267,6 +267,11 @@ absorver o mux de enable dentro de um `$dffe` ou fundir muxes equivalentes.
   "diagnostics": []
 }
 ```
+
+`signals` traz primeiro as portas e depois os sinais internos que o simulador
+realmente despejou (registradores antes das redes). Um sinal interno tem
+`role="internal"` e `direction=null` — ele não é uma porta, e o modelo não finge
+que é. Net sem mudança no dump não entra: o canvas a mantém sem rótulo.
 
 `signals[].changes` é a lista de mudanças do VCD, não uma amostra por ciclo:
 `sample_times_ns` define a grade (bordas de subida do clock do testbench) e o

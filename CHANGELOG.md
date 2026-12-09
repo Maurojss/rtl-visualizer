@@ -6,6 +6,11 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), semver.
 
 ### Adicionado
 
+- **Sinais internos na onda**: além das portas, o relatório inclui registradores
+  e redes internas que o VCD contém (`role="internal"`, `direction=null`), até
+  48 deles, registradores primeiro. O estado da FSM aparece na onda e acende o
+  registrador no canvas; net que o simulador não despejou continua ausente. IR
+  sobe para **1.3.2**.
 - **Bits expandidos**: clicar no nome de um barramento abre uma linha por bit,
   derivada das mudanças do vetor (`bitChanges`, `expandRows`), MSB primeiro; o
   painel cresce para caber as linhas novas (`waveRows` no store).
@@ -25,11 +30,13 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), semver.
 
 ### Corrigido
 
+- **Layout com realimentação**: o cálculo de colunas relaxava as arestas sem
+  detectar ciclos, então um acumulador ou FSM ganhava uma coluna por passagem
+  até o limite e o grafo ficava minúsculo (FSM: nós de 28 px). Agora as
+  arestas de retorno são ignoradas no particionamento e a ordem é topológica;
+  a FSM voltou a ~52–77 px por nó e o grafo fica centrado.
 - O relatório de erro/unavailable usava os valores padrão de ciclos e semente,
   não os pedidos; agora todo desfecho carrega o pedido já limitado, com teste.
-
-### Corrigido
-
 - Para um DUT combinacional (sem reset), o resumo e a tabela chamavam os dois
   primeiros ciclos de "reset". Agora dizem "ciclos iniciais de acomodação" e o
   CSV usa a coluna `inicial`; `_summary` decide pelo testbench, com teste.
@@ -40,7 +47,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), semver.
   mesmo instante.
 - `counter` com 32 ciclos e seed 5 → 36 bordas; expandir `count` cresce o painel
   de 100 para 204 px sem esconder linhas.
-- 120 testes de backend, 27 de frontend, `tsc` limpo.
+- 121 testes de backend, 28 de frontend, `tsc` limpo.
 
 ## [0.6.0] — 2026-12-08
 

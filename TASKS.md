@@ -77,6 +77,10 @@ Formato: `[P]` prioridade (1 maior), `[área]`. Tarefa só fecha com evidência.
       (`test_every_report_carries_the_requested_cycles_and_seed`)
 - [x] `[P2][ui]` copiar o testbench gerado, com `falhou` quando o navegador
       nega a área de transferência
+- [x] `[P1][ui]` sinais internos do dump na onda e no canvas (`role=internal`,
+      `direction=null`), sem duplicar portas. Evidência: FSM `state`/`next_state`
+- [x] `[P1][ui]` particionamento ignora arestas de retorno (FSM saiu de nós de
+      28 px para ~52–77 px). Evidência: `layout.test.ts` com laço de acumulador
 
 ## Bloqueado
 

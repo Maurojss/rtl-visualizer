@@ -164,6 +164,11 @@ painel acompanha e a visão de onda reabre nele. Os primeiros ciclos aparecem
 como **reset** quando o DUT tem reset e como **inicial** (acomodação) quando é
 combinacional — o relatório não põe no circuito um sinal que ele não tem.
 
+Além das portas, a onda mostra os **sinais internos** que o simulador despejou —
+o `state` e o `next_state` de uma FSM aparecem como linhas próprias, e o
+registrador correspondente acende no esquemático. O que o dump não contém não é
+inventado: a net fica sem rótulo.
+
 O número de ciclos e a semente são escolhidos antes de simular, e o mesmo par
 devolve a mesma onda. **CSV** baixa a tabela por borda com `t_ns`, `inicial` e
 uma coluna por sinal, exatamente os valores que a tela mostra.
@@ -208,10 +213,10 @@ cd frontend && npm run test
 cd frontend && npm run typecheck && npm run build
 ```
 
-Estado atual: **120 testes de backend passando, 1 pulado** — o pulado é o da
+Estado atual: **121 testes de backend passando, 1 pulado** — o pulado é o da
 imagem de sandbox, porque o `podman` do host está sem runtime `crun` hoje (na
 toolbox ele também é pulado, por não haver podman dentro do container). No
-frontend, **27 testes** passando.
+frontend, **28 testes** passando.
 
 ---
 

@@ -143,6 +143,24 @@ def test_cycle_and_seed_are_validated_before_running(monkeypatch):
 
 
 @pytest.mark.skipif(not BACKEND, reason="no Icarus Verilog backend available")
+def test_internal_signals_are_dumped_and_never_duplicate_ports():
+    """The FSM state is a register the wave can show, but it is not a port."""
+    report = engine.simulate(_files("fsm"), "fsm", cycles=8, seed=2)
+    assert report.status == "ok", report.message
+    names = [signal.name for signal in report.signals]
+    assert len(names) == len(set(names)), "a port must not be repeated as internal"
+    by_name = {signal.name: signal for signal in report.signals}
+    assert by_name["state"].role == "internal"
+    assert by_name["state"].direction is None
+    assert by_name["state"].changes, "internal state must carry real changes"
+    assert "next_state" in by_name
+    ports = {
+        signal.name for signal in report.signals if signal.role != "internal"
+    }
+    assert "state" not in ports
+
+
+@pytest.mark.skipif(not BACKEND, reason="no Icarus Verilog backend available")
 def test_mux_output_matches_the_selected_input_on_every_edge():
     report = engine.simulate(_files("mux"), "mux", cycles=12, seed=5)
     assert report.status == "ok", report.message

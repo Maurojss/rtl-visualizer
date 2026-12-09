@@ -112,7 +112,7 @@ O frontend não guarda estado derivado do servidor além do necessário:
 | `components/CircuitPanel.tsx` | React Flow, exportação PNG, selo de cursor |
 | `components/Inspector.tsx` | abas (propriedades, registradores, sinais, código, diagnósticos, relatório, RTL × netlist, simulação) |
 | `components/Waveform.tsx` | onda em SVG: zoom, cursor, navegação por borda, bits expandidos, janela de reset |
-| `circuit/layout.ts` | IR → nós e arestas, colunas e pinos |
+| `circuit/layout.ts` | IR → nós e arestas, colunas e pinos; arestas de retorno não contam para a coluna |
 | `circuit/wave.ts` | leitura da onda: valor em `t`, formatação, ticks, snap, linhas por bit, CSV |
 | `circuit/panel.ts` | altura do dock do inspetor em função das linhas visíveis (sinais + bits) |
 

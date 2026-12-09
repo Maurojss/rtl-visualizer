@@ -455,6 +455,7 @@ const ROLE_STYLE: Record<WaveSignal['role'], string> = {
   enable: 'text-amber-300',
   input: 'text-slate-300',
   output: 'text-emerald-300',
+  internal: 'text-violet-300',
 }
 
 function simulandoLabel(simulating: boolean, idle: string): string {
