@@ -16,7 +16,9 @@ function Find-Python {
     throw "Python 3.11+ nao encontrado no PATH."
 }
 
-$Python = Find-Python
+# @() keeps a single path a real array; PowerShell otherwise unwraps it to a
+# string and $Python[0] becomes the first character ("C").
+$Python = @(Find-Python)
 $PyExe = $Python[0]
 $PyArgs = @()
 if ($Python.Length -gt 1) { $PyArgs = $Python[1..($Python.Length - 1)] }
