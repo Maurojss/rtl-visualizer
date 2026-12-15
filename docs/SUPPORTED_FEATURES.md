@@ -8,8 +8,11 @@ silenciosa.
 
 ### Arquivos
 
-`.v`, `.sv`, `.vh`, `.svh` (headers são lidos como código; não há pré-processador).
-Múltiplos arquivos por análise, com instâncias resolvidas entre eles.
+`.v`, `.sv`, `.vh`, `.svh`. Headers são aceitos como texto inerte: um fragmento
+sem `module` não é expandido (não há pré-processador) e vira um diagnóstico
+`info` (`SV1004`), não um erro. Múltiplos arquivos por análise, com instâncias
+resolvidas entre eles. A UI guarda a biblioteca do projeto no navegador e envia
+todos os arquivos juntos.
 
 ### Módulos e portas
 
@@ -60,9 +63,25 @@ Inferências:
 - reduções `& | ^` em contexto unário;
 - ternário `?:`;
 - concatenação `{a, b}` e replicação `{N{a}}`;
-- seleção de bit `x[i]` e parte `x[msb:lsb]`, `x[base +: width]`;
-- constantes com base (`8'hFF`, `4'b0000`, `'d5`);
+- seleção de bit `x[i]` e parte `x[msb:lsb]`, `x[base +: width]` e
+  `x[base -: width]`;
+- constantes com base (`8'hFF`, `4'b0000`, `'d5`) e literais de preenchimento
+  sem base (`'0`, `'1`, `'x`, `'z`);
 - rótulos de `enum` como constantes.
+
+### Loops e `generate`
+
+- `for (int i = 0; i < N; i++)` dentro de `always_ff` / `always_comb` é
+  **desenrolado** na elaboração quando `N` é constante (parâmetro,
+  `localparam` ou literal) e o passo é `i++`, `i--`, `i += k`, `i -= k` ou
+  `i = i + k`. `q[i] <= d[i]` vira seleção de bit constante, e o registro
+  (ou concatenação combinacional) sai com a largura correta;
+- `generate for`, com ou sem a palavra `generate` e com `genvar` ou variável
+  de laço, instancia o corpo uma vez por valor, com nomes `bloco[k].inst`;
+  `assign y[i] = …` por bit é reunido no vetor `y`;
+- o limite é **256 iterações**. Laço com limite não constante, passo que não
+  avança ou mais de 256 iterações gera o aviso `SV2018` e **não** é
+  desenrolado — nunca há laço infinito silencioso.
 
 ### Instanciação
 
@@ -70,6 +89,18 @@ Inferências:
 - conexão por nome `.porta(sinal)` e posicional `(sinal)`;
 - hierarquia: direção e largura dos pinos vêm da declaração do submódulo;
 - saída do submódulo dirige rede local (`alu_y`).
+
+### Canvas / esquemático
+
+- o layout inicial é automático: colunas por dependência da esquerda para a
+  direita e, dentro da coluna, `input` → `register` → lógica → `output`;
+- qualquer nó pode ser **arrastado livremente**; a posição fica salva por
+  módulo (separada entre RTL e netlist) e sobrevive a seleção, expansão de
+  registrador e nova análise;
+- **reorganizar** descarta as posições salvas daquele módulo e volta ao layout
+  automático; **ajustar** só reenquadra a vista;
+- posições ficam no `localStorage` do navegador (`rtlv.positions.v1`), não no
+  servidor.
 
 ## Simulação (fase A)
 
@@ -106,12 +137,13 @@ O que ele **não** faz, e a interface diz:
 
 | Construto | Comportamento |
 |---|---|
-| `generate` / `genvar` genérico | erro de parsing |
+| `generate if` / `generate case` | erro de parsing |
 | `function` / `task` | erro de parsing |
 | `interface` / `modport` | erro de parsing |
 | `package` / `import` | erro de parsing |
 | `struct` / `union` | não interpretado como agregado |
-| `for` / `while` / `repeat` / `forever` em `always` | erro de parsing |
+| `while` / `repeat` / `forever` em `always` | erro de parsing |
+| `for` com limite não constante | aviso `SV2018`, laço não desenrolado |
 | blocos `initial` / `final` | erro (`SV1002`) |
 | `#delay`, `wait`, `fork/join` | não suportado |
 | atribuição com inicializador na declaração | erro de parsing |

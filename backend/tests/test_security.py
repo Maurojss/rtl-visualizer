@@ -82,6 +82,13 @@ def test_rejects_content_that_is_not_rtl():
     assert exc.value.code == "UP1010"
 
 
+def test_header_fragment_is_accepted_without_a_module():
+    # .svh/.vh carry include fragments (`define`, `typedef`, declarations),
+    # so the module/package gate must not reject them.
+    text = b"`define WIDTH 8\nlogic [WIDTH-1:0] shared_bus;\n"
+    assert validate("defs.svh", text).name == "defs.svh"
+
+
 def test_rejects_deeply_nested_compiler_directive_abuse():
     # a `` `include `` of an absolute path is just text to us: no file access
     text = b'`include "/etc/passwd"\nmodule m; endmodule\n'

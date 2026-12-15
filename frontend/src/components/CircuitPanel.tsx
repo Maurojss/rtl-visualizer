@@ -6,13 +6,17 @@ import {
   MiniMap,
   ReactFlow,
   ReactFlowProvider,
+  useNodesState,
   useReactFlow,
+  getNodesBounds,
+  type Node,
   type NodeTypes,
 } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
 import { toPng } from 'html-to-image'
 import { currentModule, useDeskStore } from '../store/useDeskStore'
-import { buildGraph, NODE_WIDTH } from '../circuit/layout'
+import { buildGraph, NODE_WIDTH, type RtlNodeData } from '../circuit/layout'
+import { applyPositions, positionKey } from '../circuit/positions'
 import { inspectorHeight } from '../circuit/panel'
 import { RtlNodeView } from '../circuit/RtlNode'
 
@@ -40,6 +44,9 @@ function Canvas() {
   const live = simulation?.status === 'ok' && cursorNs !== null
   const tab = useDeskStore((s) => s.tab)
   const waveRows = useDeskStore((s) => s.waveRows)
+  const nodePositions = useDeskStore((s) => s.nodePositions)
+  const moveNode = useDeskStore((s) => s.moveNode)
+  const resetPositions = useDeskStore((s) => s.resetPositions)
   const panelHeight = inspectorHeight(tab, simulation, waveRows)
 
   const { fitView } = useReactFlow()
@@ -56,11 +63,50 @@ function Canvas() {
     [module, expanded, selected],
   )
 
+  // The automatic layout is only the starting point: positions saved by the
+  // user are laid over it, per view and module. React Flow needs local node
+  // state for dragging to stick (`onNodesChange`), otherwise a drag is lost as
+  // soon as the store recomputes the graph.
+  const key = module ? positionKey(view, module.name) : null
+  const saved = key ? nodePositions[key] : undefined
+  const [nodes, setNodes, onNodesChange] = useNodesState<Node<RtlNodeData>>(graph.nodes)
+
+  useEffect(() => {
+    setNodes(applyPositions(graph.nodes, saved))
+  }, [graph, saved, setNodes])
+
+  const reorganize = () => {
+    if (!key) return
+    resetPositions(key)
+    setNodes(graph.nodes)
+    requestAnimationFrame(() => void fitView({ padding: 0.2, duration: 300 }))
+  }
+
   const exportPng = async () => {
-    if (!wrapper.current) return
-    const dataUrl = await toPng(wrapper.current, {
+    const viewportEl = wrapper.current?.querySelector<HTMLElement>('.react-flow__viewport')
+    if (!viewportEl || nodes.length === 0) return
+    // Capture the graph itself, not the on-screen viewport: the exported image
+    // is sized by the node bounds, so nothing is clipped by the window and the
+    // overlay buttons/badges stay out of the picture.
+    const padding = 48
+    const maxSide = 4096
+    const bounds = getNodesBounds(nodes)
+    const fullWidth = bounds.width + padding * 2
+    const fullHeight = bounds.height + padding * 2
+    const scale = Math.min(1, maxSide / Math.max(fullWidth, fullHeight))
+    const width = Math.round(fullWidth * scale)
+    const height = Math.round(fullHeight * scale)
+    const dataUrl = await toPng(viewportEl, {
       backgroundColor: '#070c18',
+      width,
+      height,
       pixelRatio: 2,
+      style: {
+        width: `${width}px`,
+        height: `${height}px`,
+        transformOrigin: 'top left',
+        transform: `translate(${(padding - bounds.x) * scale}px, ${(padding - bounds.y) * scale}px) scale(${scale})`,
+      },
     })
     const link = document.createElement('a')
     link.download = `${module?.name ?? 'circuito'}.png`
@@ -103,6 +149,13 @@ function Canvas() {
 
       <div className="absolute right-3 top-3 z-10 flex gap-2">
         <button
+          onClick={reorganize}
+          title="Voltar ao layout automático"
+          className="rounded border border-slate-700 bg-slate-900/90 px-2 py-1 font-mono text-[10px] text-slate-300 hover:border-cyan-500/50"
+        >
+          reorganizar
+        </button>
+        <button
           onClick={() => void fitView({ padding: 0.2, duration: 300 })}
           className="rounded border border-slate-700 bg-slate-900/90 px-2 py-1 font-mono text-[10px] text-slate-300 hover:border-cyan-500/50"
         >
@@ -117,15 +170,19 @@ function Canvas() {
       </div>
 
       <ReactFlow
-        key={module.name}
-        nodes={graph.nodes}
+        key={key ?? module.name}
+        nodes={nodes}
         edges={graph.edges}
+        onNodesChange={onNodesChange}
         nodeTypes={nodeTypes}
         fitView
         minZoom={0.15}
         maxZoom={2}
         proOptions={{ hideAttribution: true }}
         onNodeClick={(_, node) => select(node.data.component)}
+        onNodeDragStop={(_, node) =>
+          key && moveNode(key, node.id, { x: node.position.x, y: node.position.y })
+        }
         onPaneClick={() => select(null)}
         nodesDraggable
         nodesConnectable={false}
@@ -154,7 +211,8 @@ function Canvas() {
           {view === 'synthesis' ? 'netlist Yosys' : 'RTL elaborado'}
         </span>
         <span>
-          {graph.nodes.length} nós · {graph.edges.length} arestas · base {NODE_WIDTH}px
+          {graph.nodes.length} nós · {graph.edges.length} arestas · arraste para mover · base{' '}
+          {NODE_WIDTH}px
         </span>
       </div>
     </div>

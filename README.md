@@ -15,6 +15,9 @@ estrutural e inspetor. A síntese lógica é opcional e honestamente reportada.
 Faz:
 
 - valida e lê arquivos `.v`, `.sv`, `.vh`, `.svh`;
+- mantém uma **biblioteca do projeto** no navegador (`localStorage`): os arquivos
+  ficam salvos entre análises e a biblioteca inteira é enviada junta, para que
+  módulos e submódulos sejam elaborados juntos;
 - tokeniza e faz parsing recursivo (sem regex sobre o código como mecanismo de análise);
 - identifica módulos, portas, sinais, parâmetros e instâncias;
 - infere registradores com largura, clock, borda, reset (sync/async, polaridade,
@@ -23,7 +26,10 @@ Faz:
 - constrói o grafo estrutural (somadores, comparadores, muxes, portas, constantes)
   com conexões pin-a-pin e rastreabilidade até a linha do código;
 - renderiza tudo em React Flow, com inspeção, tabela de registradores, código-fonte
-  e relatório de estatísticas;
+  e relatório de estatísticas; os nós podem ser arrastados e a posição fica salva
+  por módulo, com **reorganizar** para voltar ao layout automático;
+- navega com busca de arquivos/módulos, salto de diagnóstico para a linha exata
+  e filtro de sinais na forma de onda;
 - quando o `pyslang` está instalado, roda um **segundo parser independente** sobre
   os mesmos arquivos e mostra onde ele discorda;
 - quando a imagem de sandbox existe, roda o Yosys **dentro de um container**
@@ -45,8 +51,9 @@ Não faz (ainda), e o produto diz isso na interface:
 - não executa código do usuário fora de um container: síntese e simulação rodam
   em sandbox sem rede, com rootfs read-only e sem capabilities; sem ele, o
   recurso aparece como `unavailable`, com o motivo;
-- não suporta `generate`, `function`/`task`, `interface`, `package` ou `struct`
-  (o parser devolve diagnóstico, não silêncio).
+- não suporta `generate if`/`case`, `function`/`task`, `interface`, `package`
+  ou `struct` (o parser devolve diagnóstico, não silêncio). `for` com limite
+  constante e `generate for` são desenrolados e aparecem no circuito.
 
 Lista completa em [`docs/SUPPORTED_FEATURES.md`](docs/SUPPORTED_FEATURES.md).
 
@@ -211,12 +218,16 @@ cd frontend && npm run test
 
 # tipos + build de produção
 cd frontend && npm run typecheck && npm run build
+
+# ambiente + evidências (rápido; --full também roda tudo acima)
+./scripts/env-report.sh --full
 ```
 
-Estado atual: **122 testes de backend passando, 1 pulado** — o pulado é o da
-imagem de sandbox, porque o `podman` do host está sem runtime `crun` hoje (na
-toolbox ele também é pulado, por não haver podman dentro do container). No
-frontend, **28 testes** passando.
+Estado atual: **132 testes de backend passando, 1 pulado** — o pulado é o da
+imagem de sandbox, porque o `podman` do host está sem runtime `crun` hoje. No
+frontend, **46 testes** passando. Yosys 0.66 e Icarus 13 estão instalados no
+host; a execução isolada continua dependendo da imagem, e a política só libera
+execução fora de container com `RTLV_ALLOW_UNSANDBOXED_*=1` num host confiável.
 
 ---
 
@@ -242,7 +253,7 @@ rtl-visualizer/
 │       ├── services/      cliente da API
 │       ├── store/         estado (zustand)
 │       └── types/         contrato do IR
-├── examples/              7 casos de referência (6 válidos + inválidos)
+├── examples/              11 casos de referência (8 válidos + 3 inválidos)
 ├── docs/                  arquitetura, API, modelo de dados, segurança
 ├── .agents/               papéis e skills da equipe
 ├── scripts/
@@ -269,4 +280,5 @@ rtl-visualizer/
 
 ## Licença
 
-Uso acadêmico e educacional. Sem garantia de adequação a fluxo de produção.
+MIT — veja [`LICENSE`](LICENSE). Uso acadêmico, educacional e comercial, sem
+garantia de adequação a fluxo de produção.

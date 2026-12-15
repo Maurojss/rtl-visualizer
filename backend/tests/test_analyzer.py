@@ -192,6 +192,22 @@ def test_widths_from_parameters():
     assert widths == {"a": 8, "b": 8, "op": 2, "y": 8}
 
 
+def test_unbased_fill_literal_and_descending_part_select():
+    source = """
+module m(input logic clk, input logic rst_n, input logic [127:0] a,
+         output logic [31:0] y);
+  logic [31:0] q;
+  always_ff @(posedge clk or negedge rst_n)
+    if (!rst_n) q <= '0;
+    else q <= a[127 -: 32];
+  assign y = q;
+endmodule
+"""
+    modules, diags = parse_file(source)
+    assert [m.name for m in modules] == ["m"]
+    assert not [d for d in diags if d["severity"] == "error"]
+
+
 @pytest.mark.parametrize(
     "source",
     [
@@ -204,6 +220,17 @@ def test_malformed_sources_never_raise(source: str):
     modules, diags = parse_file(source)
     # either it parses or it yields a diagnostic; never an exception
     assert modules or diags
+
+
+def test_header_fragment_is_info_not_error():
+    result = analyze_sources(
+        [("defs.svh", "`define WIDTH 8\nlogic [WIDTH-1:0] shared;\n")],
+        "headers",
+        run_synthesis=False,
+    )
+    assert result.modules == []
+    assert not [d for d in result.diagnostics if d.severity.value == "error"]
+    assert [d for d in result.diagnostics if d.code == "SV1004"]
 
 
 def test_mux2_infers_mux_with_real_branch_wiring():
@@ -227,3 +254,144 @@ def test_mux2_infers_mux_with_real_branch_wiring():
         c.src.component == mux.id and c.dst.pin == "in"
         for c in result.modules[0].connections
     )
+
+
+def test_for_loop_unrolls_into_per_bit_register_logic():
+    source = """
+module loop_ff #(parameter W = 4) (
+  input logic clk, input logic rst,
+  input logic [W-1:0] d, output logic [W-1:0] q
+);
+  always_ff @(posedge clk or posedge rst) begin
+    if (rst) q <= '0;
+    else for (int i = 0; i < W; i++) q[i] <= d[i];
+  end
+endmodule
+"""
+    result = analyze_sources([("loop_ff.sv", source)], "loop_ff", run_synthesis=False)
+    assert not [d for d in result.diagnostics if d.severity.value == "error"]
+    (reg,) = registers(result)
+    assert (reg.name, reg.width, reg.ff_type.value) == ("q", 4, "DFFR")
+    assert reg.reset.value == "'0"
+
+    module = result.modules[0]
+    concat = [c for c in module.components if c.kind == "concat"]
+    assert len(concat) == 1 and concat[0].width == 4
+    assert [p.name for p in concat[0].ports] == ["in0", "in1", "in2", "in3", "y"]
+    d_pin = [c for c in module.connections if c.dst.component == reg.id and c.dst.pin == "D"]
+    assert len(d_pin) == 1 and d_pin[0].src.component == concat[0].id
+    assert d_pin[0].width == 4
+
+
+def test_for_loop_in_combinational_block_builds_one_operator_per_bit():
+    source = """
+module loop_comb #(parameter W = 4) (
+  input logic [W-1:0] a, b, output logic [W-1:0] y
+);
+  always_comb begin
+    for (int i = 0; i < W; i = i + 1) y[i] = a[i] ^ b[i];
+  end
+endmodule
+"""
+    result = analyze_sources([("loop_comb.sv", source)], "loop_comb", run_synthesis=False)
+    assert not [d for d in result.diagnostics if d.severity.value == "error"]
+    module = result.modules[0]
+    assert [c.kind for c in module.components].count("xor") == 4
+    concat = [c for c in module.components if c.kind == "concat"]
+    assert len(concat) == 1 and concat[0].width == 4
+    assert any(
+        c.src.component == concat[0].id
+        and c.dst.component == f"loop_comb.$out.y"
+        for c in module.connections
+    )
+
+
+def test_for_loop_with_enable_stays_dffe():
+    source = """
+module en_loop #(parameter W = 4) (
+  input logic clk, input logic en, input logic [W-1:0] d,
+  output logic [W-1:0] q
+);
+  always_ff @(posedge clk) begin
+    if (en) for (integer i = 0; i < W; i++) q[i] <= d[i];
+  end
+endmodule
+"""
+    result = analyze_sources([("en_loop.sv", source)], "en_loop", run_synthesis=False)
+    (reg,) = registers(result)
+    assert reg.ff_type.value == "DFFE"
+    assert reg.enable is not None and reg.enable.signal == "en"
+
+
+def test_for_loop_with_non_constant_bound_is_diagnosed():
+    source = """
+module bad(input logic clk, input int n, output logic [3:0] q);
+  always_ff @(posedge clk) for (int i = 0; i < n; i++) q[i] <= 1'b1;
+endmodule
+"""
+    result = analyze_sources([("bad.sv", source)], "bad", run_synthesis=False)
+    diagnostics = [d for d in result.diagnostics if d.code == "SV2018"]
+    assert diagnostics, "an unrollable loop must be reported, not silently guessed"
+    assert "not constant" in diagnostics[0].message
+
+
+def test_generate_for_instantiates_once_per_value():
+    source = """
+module leaf(input logic a, output logic y);
+  assign y = a;
+endmodule
+
+module gen_inst #(parameter N = 2) (
+  input logic [N-1:0] a, output logic [N-1:0] y
+);
+  genvar i;
+  generate
+    for (i = 0; i < N; i++) begin : g
+      leaf u (.a(a[i]), .y(y[i]));
+    end
+  endgenerate
+endmodule
+"""
+    result = analyze_sources([("gen_inst.sv", source)], "gen_inst", run_synthesis=False)
+    assert not [d for d in result.diagnostics if d.code == "SV2001"]
+    top = next(m for m in result.modules if m.name == "gen_inst")
+    assert [(i.name, i.module) for i in top.instances] == [
+        ("g[0].u", "leaf"),
+        ("g[1].u", "leaf"),
+    ]
+    assert [c.kind for c in top.components].count("instance") == 2
+    # the two instance outputs are assembled into the 2-bit port y
+    concat = [c for c in top.components if c.kind == "concat"]
+    assert len(concat) == 1 and concat[0].width == 2
+
+
+def test_generate_for_assign_assembles_the_vector():
+    source = """
+module gen_assign #(parameter W = 4) (
+  input logic [W-1:0] a, output logic [W-1:0] y
+);
+  genvar i;
+  for (i = 0; i < W; i++) begin : g
+    assign y[i] = a[i];
+  end
+endmodule
+"""
+    result = analyze_sources([("gen_assign.sv", source)], "gen_assign", run_synthesis=False)
+    assert not [d for d in result.diagnostics if d.severity.value == "error"]
+    module = result.modules[0]
+    concat = [c for c in module.components if c.kind == "concat"]
+    assert len(concat) == 1 and concat[0].width == 4
+    assert any(
+        c.src.component == concat[0].id and c.dst.component == "gen_assign.$out.y"
+        for c in module.connections
+    )
+
+
+def test_generate_for_example_end_to_end():
+    result = analyze_example("generate_for")
+    (reg,) = registers(result)
+    assert (reg.name, reg.width, reg.ff_type.value) == ("q", 4, "DFFR")
+    assert reg.reset is not None and reg.reset.signal == "rst"
+    module = next(m for m in result.modules if m.name == "generate_for")
+    assert [c.kind for c in module.components].count("xor") == 4
+    assert result.rtl_stats is not None and result.rtl_stats.flip_flops == 4

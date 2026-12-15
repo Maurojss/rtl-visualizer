@@ -179,6 +179,22 @@ export function expandRows(
 }
 
 /**
+ * Rows matching a free-text filter. A bit row matches through its parent
+ * signal name and through its own `name[bit]` label; role is searchable too
+ * because "todos os clocks" is a question the name does not always answer.
+ */
+export function filterRows(rows: WaveRow[], query: string): WaveRow[] {
+  const needle = query.trim().toLowerCase()
+  if (!needle) return rows
+  return rows.filter(
+    (row) =>
+      row.label.toLowerCase().includes(needle) ||
+      row.signal.name.toLowerCase().includes(needle) ||
+      row.signal.role.toLowerCase().includes(needle),
+  )
+}
+
+/**
  * The sampled table as CSV: one row per clock edge, one column per signal.
  *
  * Values are exactly what the interface shows (`0x22`, `1`, `0`, `x`), plus a

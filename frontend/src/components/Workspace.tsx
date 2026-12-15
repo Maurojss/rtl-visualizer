@@ -1,4 +1,11 @@
-import { useDeskStore, currentModule, modulesForView } from '../store/useDeskStore'
+import { useRef, useState } from 'react'
+import {
+  useDeskStore,
+  currentModule,
+  modulesForView,
+  mergeLibrary,
+} from '../store/useDeskStore'
+import { runAnalysis, runSimulation } from '../services/runAnalysis'
 import Sidebar from './Sidebar'
 import CircuitPanel from './CircuitPanel'
 import Inspector from './Inspector'
@@ -31,6 +38,36 @@ export default function Workspace() {
   const setView = useDeskStore((s) => s.setView)
   const setTab = useDeskStore((s) => s.setTab)
   const clear = useDeskStore((s) => s.clear)
+  const library = useDeskStore((s) => s.library)
+  const addToLibrary = useDeskStore((s) => s.addToLibrary)
+  const loading = useDeskStore((s) => s.loading)
+  const error = useDeskStore((s) => s.error)
+  const setError = useDeskStore((s) => s.setError)
+  const fileRef = useRef<HTMLInputElement>(null)
+  const [adding, setAdding] = useState(false)
+
+  const addSources = async (picked: File[]) => {
+    if (!picked.length) return
+    const current = useDeskStore.getState().result
+    if (!current) return
+    setError(null)
+    setAdding(true)
+    try {
+      const docs = await Promise.all(
+        picked.map(async (f) => ({ name: f.name, text: await f.text() })),
+      )
+      const merged = mergeLibrary(library, docs)
+      addToLibrary(docs)
+      const files = merged.map(
+        (doc) => new File([doc.text], doc.name, { type: 'text/plain' }),
+      )
+      await runAnalysis(files, current.project.name, current.project.top_module)
+    } catch {
+      setError('Não foi possível ler um dos arquivos selecionados.')
+    } finally {
+      setAdding(false)
+    }
+  }
 
   if (!result) return null
 
@@ -49,6 +86,27 @@ export default function Workspace() {
           className="rounded border border-slate-700 px-2 py-1 font-mono text-[10px] text-slate-400 hover:border-cyan-500/50 hover:text-cyan-200"
         >
           ← projetos
+        </button>
+
+        <input
+          ref={fileRef}
+          type="file"
+          multiple
+          accept=".v,.sv,.vh,.svh"
+          className="hidden"
+          onChange={(e) => {
+            const picked = Array.from(e.target.files ?? [])
+            e.target.value = ''
+            void addSources(picked)
+          }}
+        />
+        <button
+          onClick={() => fileRef.current?.click()}
+          disabled={adding || loading}
+          title="Adiciona arquivos à biblioteca e reanalisa o projeto inteiro"
+          className="rounded border border-slate-700 px-2 py-1 font-mono text-[10px] text-slate-400 hover:border-cyan-500/50 hover:text-cyan-200 disabled:cursor-not-allowed disabled:opacity-40"
+        >
+          {adding || loading ? 'analisando…' : '+ arquivos'}
         </button>
 
         <div className="flex items-baseline gap-2">
@@ -151,6 +209,19 @@ export default function Workspace() {
               RTL×net: {crosscheck.status}
             </button>
           )}
+          {!simulation && (
+            <button
+              onClick={() => {
+                setTab('simulation')
+                void runSimulation(1, 24)
+              }}
+              disabled={loading}
+              title="Gera a forma de onda com estímulo automático (o backend precisa de simulador)"
+              className="rounded border border-emerald-500/40 px-2 py-0.5 font-mono text-[10px] text-emerald-300 hover:bg-emerald-500/10 disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              simular
+            </button>
+          )}
           {simulation && (
             <button
               onClick={() => setTab('simulation')}
@@ -177,6 +248,18 @@ export default function Workspace() {
           </button>
         </div>
       </header>
+
+      {error && (
+        <div className="flex shrink-0 items-center gap-2 border-b border-rose-500/40 bg-rose-500/10 px-3 py-1 font-mono text-[10px] text-rose-200">
+          <span className="truncate">{error}</span>
+          <button
+            onClick={() => setError(null)}
+            className="ml-auto text-rose-300/80 hover:text-rose-100"
+          >
+            fechar
+          </button>
+        </div>
+      )}
 
       <div className="flex min-h-0 flex-1">
         <Sidebar />

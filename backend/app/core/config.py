@@ -9,7 +9,7 @@ ALLOWED_EXTENSIONS: frozenset[str] = frozenset({".v", ".sv", ".vh", ".svh"})
 
 MAX_FILE_BYTES = 2 * 1024 * 1024          # 2 MiB per file
 MAX_REQUEST_BYTES = 6 * 1024 * 1024       # 6 MiB per request
-MAX_FILES_PER_REQUEST = 32
+MAX_FILES_PER_REQUEST = 64
 MAX_MODULES = 200
 MAX_SOURCE_LINES = 20_000
 MAX_INSTANCE_DEPTH = 16

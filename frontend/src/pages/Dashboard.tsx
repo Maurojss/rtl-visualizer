@@ -23,26 +23,65 @@ function Logo() {
 }
 
 export default function Dashboard() {
-  const { examples, health, loading, error } = useDeskStore()
-  const [files, setFiles] = useState<File[]>([])
-  const [projectName, setProjectName] = useState('meu_projeto')
-  const [topModule, setTopModule] = useState('')
+  const { examples, health, loading, error, library, projectName, topModule } =
+    useDeskStore()
+  const addToLibrary = useDeskStore((s) => s.addToLibrary)
+  const removeFromLibrary = useDeskStore((s) => s.removeFromLibrary)
+  const clearLibrary = useDeskStore((s) => s.clearLibrary)
+  const setProjectName = useDeskStore((s) => s.setProjectName)
+  const setTopModule = useDeskStore((s) => s.setTopModule)
+  const setError = useDeskStore((s) => s.setError)
   const [dragging, setDragging] = useState(false)
   const inputRef = useRef<HTMLInputElement>(null)
 
-  const onDrop = useCallback((event: React.DragEvent) => {
-    event.preventDefault()
-    setDragging(false)
-    const dropped = Array.from(event.dataTransfer.files).filter((f) =>
-      /\.(v|sv|vh|svh)$/i.test(f.name),
-    )
-    setFiles((prev) => [...prev, ...dropped])
-  }, [])
+  const addFiles = useCallback(
+    async (incoming: File[]) => {
+      if (!incoming.length) return
+      setError(null)
+      try {
+        const docs = await Promise.all(
+          incoming.map(async (f) => ({ name: f.name, text: await f.text() })),
+        )
+        addToLibrary(docs)
+      } catch {
+        setError('Não foi possível ler um dos arquivos selecionados.')
+      }
+    },
+    [addToLibrary, setError],
+  )
+
+  const onDrop = useCallback(
+    (event: React.DragEvent) => {
+      event.preventDefault()
+      setDragging(false)
+      const dropped = Array.from(event.dataTransfer.files).filter((f) =>
+        /\.(v|sv|vh|svh)$/i.test(f.name),
+      )
+      if (!dropped.length && event.dataTransfer.files.length) {
+        setError('Envie arquivos .v, .sv, .vh ou .svh.')
+        return
+      }
+      void addFiles(dropped)
+    },
+    [addFiles, setError],
+  )
 
   const analyse = () => {
-    if (!files.length) return
+    if (!library.length) return
+    const files = library.map(
+      (doc) => new File([doc.text], doc.name, { type: 'text/plain' }),
+    )
     void runAnalysis(files, projectName || 'untitled', topModule || null)
   }
+
+  const simTool = health?.tools.simulation
+  const simTitle = !simTool
+    ? undefined
+    : simTool.available
+      ? 'Icarus disponível para gerar a forma de onda'
+      : simTool.local_binary
+        ? `Icarus em ${simTool.local_binary}, mas bloqueado pela política. Suba com RTLV_ALLOW_UNSANDBOXED_SIMULATION=1 (host confiável) ou com a imagem ${simTool.image ?? 'rtlv-sim'}.`
+        : 'Icarus ausente e sandbox indisponível: a simulação fica unavailable.'
 
   return (
     <div className="min-h-full bg-[#070c18]">
@@ -83,6 +122,18 @@ export default function Dashboard() {
                 slang: {health.tools.slang?.available ? 'disponível' : 'ausente'}
               </span>
             )}
+            {health && simTool && (
+              <span
+                className={`rounded-full border px-2 py-0.5 ${
+                  simTool.available
+                    ? 'border-cyan-500/40 text-cyan-300'
+                    : 'border-amber-500/30 text-amber-300/80'
+                }`}
+                title={simTitle}
+              >
+                sim: {simTool.available ? 'disponível' : 'indisponível'}
+              </span>
+            )}
           </div>
         </div>
       </header>
@@ -115,7 +166,7 @@ export default function Dashboard() {
           >
             <div className="mb-4 flex items-center justify-between">
               <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-300">
-                Novo projeto
+                Biblioteca do projeto
               </h2>
               <span className="font-mono text-[10px] text-slate-500">.v .sv .vh .svh</span>
             </div>
@@ -127,7 +178,7 @@ export default function Dashboard() {
             >
               <div className="text-sm text-slate-300">Arraste arquivos RTL ou clique para selecionar</div>
               <div className="mt-1 font-mono text-[10px] text-slate-500">
-                módulos relacionados podem ser enviados juntos
+                os arquivos ficam salvos aqui e toda análise envia a biblioteca inteira
               </div>
             </button>
             <input
@@ -136,28 +187,41 @@ export default function Dashboard() {
               multiple
               accept=".v,.sv,.vh,.svh"
               className="hidden"
-              onChange={(e) =>
-                setFiles((prev) => [...prev, ...Array.from(e.target.files ?? [])])
-              }
+              onChange={(e) => {
+                const picked = Array.from(e.target.files ?? [])
+                e.target.value = ''
+                void addFiles(picked)
+              }}
             />
 
-            {files.length > 0 && (
-              <ul className="mt-4 space-y-1 font-mono text-[11px]">
-                {files.map((f, i) => (
-                  <li
-                    key={`${f.name}-${i}`}
-                    className="flex items-center justify-between rounded border border-slate-800 bg-slate-950/60 px-2 py-1"
+            {library.length > 0 && (
+              <>
+                <div className="mt-4 flex items-center justify-between font-mono text-[10px] text-slate-500">
+                  <span>{library.length} arquivo(s) na biblioteca</span>
+                  <button
+                    className="text-slate-500 hover:text-rose-300"
+                    onClick={clearLibrary}
                   >
-                    <span className="truncate text-slate-300">{f.name}</span>
-                    <button
-                      className="text-slate-500 hover:text-rose-300"
-                      onClick={() => setFiles((prev) => prev.filter((_, j) => j !== i))}
+                    limpar biblioteca
+                  </button>
+                </div>
+                <ul className="mt-2 space-y-1 font-mono text-[11px]">
+                  {library.map((f) => (
+                    <li
+                      key={f.name}
+                      className="flex items-center justify-between rounded border border-slate-800 bg-slate-950/60 px-2 py-1"
                     >
-                      remover
-                    </button>
-                  </li>
-                ))}
-              </ul>
+                      <span className="truncate text-slate-300">{f.name}</span>
+                      <button
+                        className="text-slate-500 hover:text-rose-300"
+                        onClick={() => removeFromLibrary(f.name)}
+                      >
+                        remover
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </>
             )}
 
             <div className="mt-5 grid gap-3 sm:grid-cols-2">
@@ -181,7 +245,7 @@ export default function Dashboard() {
             </div>
 
             <button
-              disabled={!files.length || loading}
+              disabled={!library.length || loading}
               onClick={analyse}
               className="mt-5 w-full rounded-md bg-cyan-600 px-4 py-2 text-sm font-semibold text-slate-950 transition hover:bg-cyan-500 disabled:cursor-not-allowed disabled:bg-slate-700 disabled:text-slate-400"
             >

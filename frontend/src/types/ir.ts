@@ -219,6 +219,14 @@ export interface HealthInfo {
   tools: {
     yosys: { available: boolean; path?: string | null; version?: string | null }
     slang?: { available: boolean; version?: string | null }
+    simulation?: {
+      available: boolean
+      podman?: boolean
+      image?: string
+      image_present?: boolean
+      local_binary?: string | null
+      unsandboxed_allowed?: boolean
+    }
   }
 }
 

@@ -24,6 +24,9 @@ class AnalysisLimitError(Exception):
     pass
 
 
+_HEADER_SUFFIXES = (".vh", ".svh")
+
+
 def analyze_sources(
     files: list[tuple[str, str]],
     project_name: str = "untitled",
@@ -43,6 +46,20 @@ def analyze_sources(
                 f"source exceeds {settings.max_source_lines} lines"
             )
         modules, file_diags = parse_file(text)
+        if not modules and name.lower().endswith(_HEADER_SUFFIXES):
+            # An include fragment has no module and is not expanded (there is no
+            # preprocessor). Saying "unexpected token at top level" would be a
+            # false error for a perfectly valid header, so report the real
+            # limitation once instead.
+            diagnostics.append(
+                Diagnostic(
+                    severity=Severity.INFO, code="SV1004",
+                    message="include fragment stored as inert text; "
+                            "the preprocessor is not expanded",
+                    file=name,
+                )
+            )
+            continue
         for d in file_diags:
             diagnostics.append(
                 Diagnostic(

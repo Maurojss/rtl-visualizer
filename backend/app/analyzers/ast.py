@@ -59,6 +59,7 @@ class Slice(Expr):
     msb: Expr
     lsb: Expr | None = None
     part_select: bool = False
+    descending: bool = False
     line: int = 0
     column: int = 0
 
@@ -135,7 +136,25 @@ class Empty:
     column: int = 0
 
 
-Stmt = Assign | If | Case | Begin | Empty
+@dataclass(slots=True)
+class For:
+    """`for (int i = 0; i < N; i = i + 1)` inside an always block.
+
+    Kept as a loop in the AST; elaboration unrolls it with constant bounds so
+    that `q[i]` becomes a constant bit select. An unrollable loop is a
+    diagnostic, never a silent single iteration.
+    """
+
+    var: str
+    init: Expr
+    cond: Expr
+    step: Expr
+    body: list["Stmt"]
+    line: int = 0
+    column: int = 0
+
+
+Stmt = Assign | If | Case | Begin | Empty | For
 
 
 # --------------------------------------------------------------------------- #
@@ -191,6 +210,24 @@ class InstanceDecl:
 
 
 @dataclass(slots=True)
+class GenFor:
+    """`generate for` / module-scope `for (genvar i = ...)`.
+
+    ``body`` is a synthetic module that collects the items inside the loop, so
+    the item parser is reused instead of duplicated. Elaboration unrolls it and
+    renames the generated instances with the loop value.
+    """
+
+    var: str
+    init: Expr
+    cond: Expr
+    step: Expr
+    body: "ModuleDecl"
+    label: str | None = None
+    line: int = 0
+
+
+@dataclass(slots=True)
 class ModuleDecl:
     name: str
     params: list[ParamDecl] = field(default_factory=list)
@@ -199,5 +236,6 @@ class ModuleDecl:
     always: list[AlwaysBlock] = field(default_factory=list)
     assigns: list[ContinuousAssign] = field(default_factory=list)
     instances: list[InstanceDecl] = field(default_factory=list)
+    generates: list[GenFor] = field(default_factory=list)
     constants: dict[str, str] = field(default_factory=dict)
     line: int = 0

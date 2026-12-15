@@ -41,6 +41,9 @@ def _basename(raw: str) -> str:
     return name
 
 
+_HEADER_SUFFIXES = frozenset({".vh", ".svh"})
+
+
 def validate(raw_name: str, data: bytes) -> SourceFile:
     name = _basename(raw_name)
 
@@ -84,7 +87,10 @@ def validate(raw_name: str, data: bytes) -> SourceFile:
                 "UP1009", f"'{name}': contains non-text control characters"
             )
 
-    if not _looks_like_rtl(text):
+    # Headers are include fragments: they legitimately carry only `define`,
+    # `typedef` or declarations, with no module/package construct. The parser
+    # still reports what it cannot interpret.
+    if suffix not in _HEADER_SUFFIXES and not _looks_like_rtl(text):
         raise UploadRejected(
             "UP1010",
             f"'{name}': content does not look like Verilog/SystemVerilog "

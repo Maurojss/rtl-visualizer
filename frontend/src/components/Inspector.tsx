@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { CrossCheckItem, Diagnostic, WaveSignal } from '../types/ir'
 import { csvTable, formatValue, valueAt } from '../circuit/wave'
 import { inspectorHeight } from '../circuit/panel'
 import Waveform from './Waveform'
+import { stashWave } from '../pages/WavePage'
 import { runSimulation } from '../services/runAnalysis'
 import { currentModule, useDeskStore, type InspectorTab } from '../store/useDeskStore'
 
@@ -244,12 +245,20 @@ function Source() {
   const activeFile = useDeskStore((s) => s.activeFile)
   const setActiveFile = useDeskStore((s) => s.setActiveFile)
   const selected = useDeskStore((s) => s.selected)
+  const focus = useDeskStore((s) => s.focusLine)
   const file = files.find((f) => f.name === activeFile) ?? files[0]
+
+  const focusHere = focus && file && focus.file === file.name ? focus.line : null
+  const targetRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (focusHere !== null) targetRef.current?.scrollIntoView({ block: 'center' })
+  }, [focusHere, file?.name])
 
   if (!file) return <div className="p-4 text-xs text-slate-500">Sem código carregado.</div>
 
   const highlight =
-    selected?.source && selected.source.file === file.name ? selected.source.line : null
+    selected?.source && selected.source.file === file.name ? selected.source.line : focusHere
 
   return (
     <div className="flex h-full flex-col">
@@ -271,7 +280,10 @@ function Source() {
           {file.text.split('\n').map((line, i) => (
             <div
               key={i}
-              className={`flex ${highlight === i + 1 ? 'bg-cyan-500/10' : ''}`}
+              ref={i + 1 === focusHere ? targetRef : undefined}
+              className={`flex ${highlight === i + 1 ? 'bg-cyan-500/10' : ''} ${
+                i + 1 === focusHere ? 'ring-1 ring-inset ring-cyan-500/30' : ''
+              }`}
             >
               <span className="w-12 shrink-0 select-none pr-3 text-right text-slate-600">
                 {i + 1}
@@ -287,6 +299,9 @@ function Source() {
 
 function Diagnostics() {
   const result = useDeskStore((s) => s.result)
+  const setActiveFile = useDeskStore((s) => s.setActiveFile)
+  const setFocusLine = useDeskStore((s) => s.setFocusLine)
+  const setTab = useDeskStore((s) => s.setTab)
   if (!result) return null
   const all: Diagnostic[] = [
     ...result.diagnostics,
@@ -295,26 +310,60 @@ function Diagnostics() {
   if (!all.length) {
     return <div className="p-4 text-xs text-emerald-300">Nenhum diagnóstico. Design limpo.</div>
   }
+
+  const jump = (d: Diagnostic) => {
+    if (!d.file || !d.line) return
+    setActiveFile(d.file)
+    setFocusLine({ file: d.file, line: d.line })
+    setTab('source')
+  }
+
   return (
-    <ul className="space-y-1 overflow-auto p-3">
-      {all.map((d, i) => (
-        <li
-          key={`${d.code}-${i}`}
-          className={`rounded border px-2 py-1 font-mono text-[10px] ${severityClass(d.severity)}`}
-        >
-          <div className="flex items-center gap-2">
-            <span className="uppercase">{d.severity}</span>
-            <span className="opacity-70">{d.code}</span>
-            {d.file && (
-              <span className="ml-auto opacity-70">
-                {d.file}:{d.line ?? '?'}
-              </span>
-            )}
-          </div>
-          <div className="mt-0.5 whitespace-pre-wrap opacity-90">{d.message}</div>
-        </li>
-      ))}
-    </ul>
+    <div className="flex h-full flex-col">
+      <p className="shrink-0 border-b border-slate-800 px-3 py-1.5 font-mono text-[10px] text-slate-500">
+        {all.length} diagnóstico(s) · clique num item com arquivo:linha para abrir o
+        código naquele ponto
+      </p>
+      <ul className="space-y-1 overflow-auto p-3">
+        {all.map((d, i) => {
+          const canJump = Boolean(d.file && d.line)
+          const body = (
+            <>
+              <div className="flex items-center gap-2">
+                <span className="uppercase">{d.severity}</span>
+                <span className="opacity-70">{d.code}</span>
+                {d.file && (
+                  <span className="ml-auto opacity-70">
+                    {d.file}:{d.line ?? '?'}
+                    {canJump ? ' ↗' : ''}
+                  </span>
+                )}
+              </div>
+              <div className="mt-0.5 whitespace-pre-wrap opacity-90">{d.message}</div>
+            </>
+          )
+          return (
+            <li key={`${d.code}-${i}`}>
+              {canJump ? (
+                <button
+                  onClick={() => jump(d)}
+                  title={`abrir ${d.file}:${d.line}`}
+                  className={`w-full rounded border px-2 py-1 text-left font-mono text-[10px] hover:brightness-125 ${severityClass(d.severity)}`}
+                >
+                  {body}
+                </button>
+              ) : (
+                <div
+                  className={`rounded border px-2 py-1 font-mono text-[10px] ${severityClass(d.severity)}`}
+                >
+                  {body}
+                </div>
+              )}
+            </li>
+          )
+        })}
+      </ul>
+    </div>
   )
 }
 
@@ -469,6 +518,8 @@ function Simulation() {
   const simulation = useDeskStore((s) => s.simulation)
   const simulating = useDeskStore((s) => s.simulating)
   const result = useDeskStore((s) => s.result)
+  const health = useDeskStore((s) => s.health)
+  const setError = useDeskStore((s) => s.setError)
   const cursorNs = useDeskStore((s) => s.cursorNs)
   const setCursorNs = useDeskStore((s) => s.setCursorNs)
   const [mode, setMode] = useState<'wave' | 'table'>('wave')
@@ -515,7 +566,27 @@ function Simulation() {
     URL.revokeObjectURL(url)
   }
 
+  const openWaveTab = () => {
+    if (!simulation) return
+    if (!stashWave(simulation)) {
+      setError(
+        'Não foi possível guardar a onda para a nova aba (armazenamento cheio ou desativado).',
+      )
+      return
+    }
+    // An anchor click is user-initiated navigation, so pop-up blockers leave it
+    // alone, unlike window.open with a feature string.
+    const url = new URL(window.location.href)
+    url.search = '?wave=1'
+    const link = document.createElement('a')
+    link.href = url.toString()
+    link.target = '_blank'
+    link.rel = 'noopener'
+    link.click()
+  }
+
   if (!simulation) {
+    const simTool = health?.tools.simulation
     return (
       <div className="p-4">
         <p className="max-w-3xl text-[11px] leading-relaxed text-slate-400">
@@ -527,6 +598,16 @@ function Simulation() {
           circuito — um handshake ou uma memória inicializada precisariam de um
           testbench escrito à mão.
         </p>
+        {simTool && !simTool.available && (
+          <p className="mt-2 max-w-3xl rounded border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-[11px] leading-relaxed text-amber-200">
+            O backend está sem simulador.{' '}
+            {simTool.local_binary
+              ? `Icarus existe em ${simTool.local_binary}, mas executá-lo fora de container é bloqueado pela política — suba com RTLV_ALLOW_UNSANDBOXED_SIMULATION=1 em host confiável ou com a imagem ${simTool.image ?? 'rtlv-sim'}.`
+              : `Icarus não está instalado e a imagem ${simTool.image ?? 'rtlv-sim'} não está disponível.`}{' '}
+            Sem isso a simulação fica <span className="text-amber-100">unavailable</span> e
+            não há onda.
+          </p>
+        )}
         <div className="mt-3 flex flex-wrap items-center gap-2 font-mono text-[10px] text-slate-500">
           <label className="flex items-center gap-1">
             ciclos
@@ -623,6 +704,13 @@ function Simulation() {
               >
                 CSV
               </button>
+              <button
+                onClick={openWaveTab}
+                title="Abre esta onda numa aba inteira do navegador, só para ela"
+                className="rounded border border-cyan-500/50 bg-cyan-500/10 px-2 py-0.5 font-mono text-[10px] text-cyan-200 hover:bg-cyan-500/15"
+              >
+                abrir em nova aba
+              </button>
             </>
           )}
           <button
@@ -680,6 +768,14 @@ function Simulation() {
           {simulation.status === 'unavailable'
             ? 'Sem simulador disponível. As visões RTL e netlist continuam válidas e não dependem disto.'
             : 'A simulação não produziu onda. A mensagem acima é do compilador/simulador, não uma estimativa.'}
+        </div>
+      )}
+
+      {simulation.status === 'ok' && simulation.signals.length === 0 && (
+        <div className="rounded border border-slate-800 bg-slate-950/70 px-3 py-2 text-[11px] text-slate-400">
+          A simulação rodou, mas o módulo top não tem portas nem sinais internos no
+          dump — não há o que desenhar na onda. Escolha um módulo com portas/registradores
+          como top.
         </div>
       )}
 

@@ -1,0 +1,12 @@
+{
+  "description": "Same 4-bit structure written twice: generate for builds the per-bit XOR, and a for loop inside always_ff builds the register",
+  "top_module": "generate_for",
+  "expected": {
+    "registers": [
+      {"name": "q", "width": 4, "ff_type": "DFFR", "clock": "clk",
+       "reset": {"signal": "rst", "type": "asynchronous", "polarity": "positive"}}
+    ],
+    "components_include": ["xor", "concat"],
+    "total_flip_flops": 4
+  }
+}

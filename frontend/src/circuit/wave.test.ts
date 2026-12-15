@@ -4,6 +4,7 @@ import {
   bitChanges,
   csvTable,
   expandRows,
+  filterRows,
   formatValue,
   initialCursor,
   neighbourSample,
@@ -123,6 +124,22 @@ describe('wave helpers', () => {
     // a 1-bit signal never expands
     const single: WaveSignal = { ...bus(), name: 'sel', width: 1 }
     expect(expandRows([single], new Set(['sel'])).map((r) => r.label)).toEqual(['sel'])
+  })
+
+  it('filters rows by signal name, bit label or role', () => {
+    const clock: WaveSignal = {
+      name: 'clk',
+      width: 1,
+      direction: 'input',
+      role: 'clock',
+      changes: [{ t: 0, bits: '0', hex: null }],
+    }
+    const rows = expandRows([clock, bus()], new Set(['y']))
+    expect(filterRows(rows, '').length).toBe(rows.length)
+    expect(filterRows(rows, 'CLK').map((r) => r.label)).toEqual(['clk'])
+    expect(filterRows(rows, 'clock').map((r) => r.label)).toEqual(['clk'])
+    expect(filterRows(rows, 'y[3]').map((r) => r.label)).toEqual(['y[3]'])
+    expect(filterRows(rows, 'nada')).toEqual([])
   })
 
   it('writes the sampled table as CSV with reset flags', () => {

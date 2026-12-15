@@ -79,10 +79,15 @@ Marco: alternar entre banco de 4 bits e quatro flip-flops no `counter`.
 - [ ] testbench fornecido pelo usuário
 - [ ] temporização pós-síntese (SDF) — só com biblioteca real
 
-## Fase 8 — Mapeamento tecnológico ⬜
+## Fase 8 — Mapeamento tecnológico e custo ⬜
 
-- [ ] bibliotecas de células
+- [ ] bibliotecas de células (liberty) com digest fixado
 - [ ] LUTs e FFs de FPGA
-- [ ] área e frequência com fluxo real
+- [ ] área com fluxo real (`abc -g`, contagem de células × área da lib)
+- [ ] atraso: caminho crítico com STA (OpenSTA) sobre a netlist mapeada
+- [ ] consumo: atividade de chaveamento do VCD × tabelas de potência da lib
+- [ ] faixa de incerteza explícita quando só existe contagem, não área
 
-Regra: nada desta fase aparece na UI antes de existir medição real.
+Regra: nada desta fase aparece na UI antes de existir medição real. Contagem de
+células do Yosys **não** é área; sem liberty e sem STA, o painel deve dizer
+`unavailable` com o motivo, como já faz a síntese.

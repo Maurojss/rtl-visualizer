@@ -2,6 +2,111 @@
 
 Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), semver.
 
+## [0.6.5] — 2026-12-14
+
+### Corrigido
+
+- **Exportar PNG mostrava só o recorte da tela**: o botão `PNG` capturava o
+  viewport visível, escalado junto com o zoom, com os botões e badges por cima.
+  Agora a imagem é gerada a partir dos limites dos nós (`getNodesBounds`), com
+  margem de 48 px e `pixelRatio` 2, então o grafo inteiro aparece mesmo que
+  esteja fora da janela — e a interface flutuante fica de fora. Grafos grandes
+  são reduzidos para caber em 4096 px no maior lado em vez de estourar o arquivo.
+
+## [0.6.4] — 2026-12-12
+
+### Adicionado
+
+- **`for` em `always` com limite constante**: `for (int i = 0; i < W; i++)`
+  dentro de `always_ff` / `always_comb` é desenrolado na elaboração, com
+  `q[i] <= d[i]` virando seleção de bit constante. O registro continua
+  `DFF`/`DFFE`/`SDFF` com a largura do vetor, e o mux de retenção cobre todos
+  os bits — antes o bloco caía em "saída nunca dirigida".
+- **`generate for` / `genvar`**: com ou sem a palavra `generate`, o corpo é
+  instanciado uma vez por valor (`bloco[k].inst`), e `assign y[i] = …` por bit
+  é reunido no vetor `y`. Acaba o erro de parsing que bloqueava blocos
+  parametrizados.
+- **`SV2018`**: limite não constante, passo que não avança ou mais de 256
+  iterações geram aviso e o laço **não** é desenrolado — não existe laço
+  infinito silencioso.
+- **Diagrama ordenável**: qualquer nó do canvas pode ser arrastado e a posição
+  fica salva por módulo, separada entre RTL e netlist. O botão **reorganizar**
+  descarta as posições e volta ao layout automático; **ajustar** só reenquadra.
+  As posições vivem no `localStorage` (`rtlv.positions.v1`), não no servidor.
+- Lexer reconhece `++`, `--`, `+=` e `-=`; o `for` também aceita `int`,
+  `integer` e `genvar` na declaração da variável.
+
+### Alterado
+
+- `docs/SUPPORTED_FEATURES.md` move `for`/`generate` de "não suportado" para a
+  seção de loops, com o limite e o diagnóstico documentados; README alinhado.
+- 7 testes novos de analisador: desenrolar em registro e em combinacional,
+  enable/reset síncrono, limite não constante, `generate for` com instâncias e
+  com `assign` por bit, e o exemplo `generate_for` de ponta a ponta.
+
+## [0.6.3] — 2026-12-12
+
+### Adicionado
+
+- **Diagnóstico clicável**: em *Diagnósticos*, cada item com `arquivo:linha` abre
+  a aba **Código** naquele ponto, com realce e rolagem automática — antes o
+  usuário tinha que procurar a linha à mão em cada arquivo.
+- **Busca no sidebar**: um campo filtra arquivos e módulos por nome,
+  case-insensitive, com contador de "nenhum resultado". Necessário em projetos
+  com dezenas de `.sv`.
+- **Filtro de sinais na onda**: campo no toolbar filtra por nome, bit (`y[3]`)
+  ou papel (`clock`, `reset`, `enable`, `input`, `output`, `internal`), mostra
+  `visíveis/total` e avisa quando nada corresponde. O dock volta a ter altura
+  dimensionada para as linhas visíveis.
+- `scripts/env-report.sh`: versões, sondas de síntese/simulação e, com `--full`,
+  pytest, typecheck, vitest e build — a evidência do `PROJECT_STATUS.md` passa a
+  ser reproduzível por comando em vez de copiada à mão.
+
+### Alterado
+
+- `PROJECT_STATUS.md` revalidado em 2026-12-12 (125 testes backend, 38 frontend,
+  Yosys 0.66 e Icarus 13 no host); as linhas de sandbox continuam `unavailable`
+  porque `podman/crun` está quebrado e as imagens não estão construídas.
+- `ROADMAP.md` Fase 8 explicita que área/atraso/consumo exigem liberty + STA +
+  atividade de chaveamento; contagem de células do Yosys não vira "área" na UI.
+
+## [0.6.2] — 2026-12-11
+
+### Adicionado
+
+- **Biblioteca do projeto** no dashboard: os arquivos enviados ficam salvos no
+  navegador (`localStorage`, chave `rtlv.library.v1`) e sobrevivem a voltar para
+  a lista de projetos ou recarregar a página. Cada análise envia a biblioteca
+  inteira, então um módulo e suas dependências são elaborados juntos — antes,
+  analisar outro arquivo sozinho deixava instâncias sem submódulo (`SV2001`) e
+  sem fios. Reenviar o mesmo nome substitui a versão anterior em vez de duplicar.
+- Cabeçalhos `.vh`/`.svh` com apenas `` `define ``, `typedef` ou declarações são
+  aceitos no upload, como já dizia `docs/SUPPORTED_FEATURES.md`; antes eram
+  recusados com `UP1010` por não terem `module`/`package`.
+- Botão **+ arquivos** no workspace: adiciona à biblioteca e reanalisa o projeto
+  inteiro sem precisar voltar ao dashboard; falha de leitura/análise aparece
+  numa faixa de erro fechável.
+- Nome do projeto e módulo top também ficam salvos no navegador, para não serem
+  perdidos ao voltar ou recarregar.
+- **Forma de onda mais descobrível e diagnosticável**: selo `sim` no dashboard,
+  botão `simular` no cabeçalho do workspace e, na aba Simulação, o motivo exato
+  quando o backend está sem simulador; se o top não tiver portas/sinais no dump,
+  a aba diz isso em vez de ficar em branco.
+- **Abrir a onda em nova aba**: botão `abrir em nova aba` na aba Simulação
+  publica o relatório via `localStorage` e abre uma página dedicada (`?wave=1`)
+  com a onda ocupando a janela inteira — mesma engine, sem o aperto do dock.
+
+### Corrigido
+
+- Lexer aceita literais de preenchimento sem base (`'0`, `'1`, `'x`, `'z`), que
+  aparecem no reset de RTL comum (`q <= '0;`).
+- Parser aceita parte descendente `x[base -: width]`, usada no topo do AES.
+- O seletor de arquivos limpa o valor depois de escolher, permitindo reenviar o
+  mesmo arquivo para atualizar a biblioteca.
+- Limite de arquivos por análise sobe de 32 para 64 (o teto de 6 MiB por
+  requisição continua sendo o limite real), para caber a biblioteca de um
+  projeto como o MiniSoC com os headers.
+
 ## [0.6.1] — 2026-12-09
 
 ### Adicionado

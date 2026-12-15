@@ -42,6 +42,7 @@ class LexError(Exception):
 _OPERATORS = (
     "===", "!==", "<<<", ">>>", "&&", "||", "==", "!=", "<=", ">=",
     "<<", ">>", "~&", "~|", "~^", "^~", "**", "+:", "-:", "->",
+    "+=", "-=", "++", "--",
     "+", "-", "*", "/", "%", "&", "|", "^", "~", "!", "<", ">",
     "=", "?", ":", ";", ",", ".", "(", ")", "[", "]", "{", "}", "@", "#",
 )
@@ -158,7 +159,12 @@ def tokenize(text: str) -> list[Token]:
             continue
 
         # sized / unsized numbers, optionally based: 8'hFF, 4'b0000, 12'd10, 'd5
-        if ch in _DIGITS or (ch == "'" and i + 1 < n and text[i + 1] in _BASE_CHARS):
+        # plus unbased fill literals: '0, '1, 'x, 'z
+        if ch in _DIGITS or (
+            ch == "'"
+            and i + 1 < n
+            and (text[i + 1] in _BASE_CHARS or text[i + 1] in "01xXzZ")
+        ):
             start_line, start_col = line, col
             j = i
             if ch == "'":

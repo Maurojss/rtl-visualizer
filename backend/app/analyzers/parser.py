@@ -269,13 +269,21 @@ class Parser:
             self.parse_declaration(module)
             return
 
+        if tok.kind is TokKind.IDENT and tok.value == "generate":
+            self.parse_generate(module)
+            return
+
+        if tok.kind is TokKind.IDENT and tok.value == "for":
+            self.parse_generate_for(module)
+            return
+
         if tok.kind is TokKind.IDENT and tok.value in (
             "parameter", "localparam", "genvar", "typedef", "import", "export",
             "function", "task", "generate", "endgenerate", "initial", "final",
             "specify", "endspecify", "property", "endproperty", "sequence",
             "endsequence", "assert", "assume", "cover", "default",
         ):
-            if tok.value in ("function", "task", "generate", "specify", "property"):
+            if tok.value in ("function", "task", "specify", "property"):
                 raise ParseError(f"'{tok.value}' blocks are not supported yet", tok)
             if tok.value in ("genvar",):
                 self.advance()
@@ -311,6 +319,157 @@ class Parser:
                 return
 
         raise ParseError(f"unsupported module item near {self._describe()}", tok)
+
+    # -- generate ---------------------------------------------------------- #
+    def _absorb_items(self, src: A.ModuleDecl, dst: A.ModuleDecl) -> None:
+        """Move the items parsed into a synthetic module into the real one."""
+        dst.signals.extend(src.signals)
+        dst.always.extend(src.always)
+        dst.assigns.extend(src.assigns)
+        dst.instances.extend(src.instances)
+        dst.generates.extend(src.generates)
+
+    def parse_generate(self, module: A.ModuleDecl) -> None:
+        start = self.advance()  # generate
+        target = A.ModuleDecl(name=f"{module.name}$generate", line=start.line)
+        while not self.at_kw("endgenerate"):
+            if self.cur.kind is TokKind.EOF:
+                raise ParseError("unterminated generate/endgenerate", start)
+            self.parse_generate_item(target)
+        self.advance()  # endgenerate
+        self._absorb_items(target, module)
+
+    def parse_generate_item(self, target: A.ModuleDecl) -> None:
+        tok = self.cur
+        if tok.kind is TokKind.IDENT and tok.value == "for":
+            self.parse_generate_for(target)
+            return
+        if tok.kind is TokKind.IDENT and tok.value == "generate":
+            self.parse_generate(target)
+            return
+        if tok.kind is TokKind.IDENT and tok.value in ("if", "case"):
+            raise ParseError(
+                f"'{tok.value}' inside generate is not supported yet", tok
+            )
+        if self.at_kw("begin"):
+            # A bare named block is only a scope; its items belong to the module.
+            self.advance()
+            if self.at_op(":"):
+                self.advance()
+                self.expect_ident()
+            while not self.at_kw("end"):
+                if self.cur.kind is TokKind.EOF:
+                    raise ParseError("unterminated generate block", tok)
+                self.parse_generate_item(target)
+            self.advance()  # end
+            if self.at_op(":"):
+                self.advance()
+                self.expect_ident()
+            return
+        self.parse_module_item(target)
+
+    def parse_generate_for(self, module: A.ModuleDecl) -> None:
+        tok = self.advance()  # for
+        self.expect_op("(")
+        while self.at(TokKind.IDENT) and self.cur.value in VAR_TYPES | {"genvar"}:
+            self.advance()
+        var_tok = self.expect_ident()
+        self.expect_op("=")
+        init = self.parse_expr()
+        self.expect_op(";")
+        cond = self.parse_expr()
+        self.expect_op(";")
+        step_var = self.expect_ident()
+        if step_var.value != var_tok.value:
+            raise ParseError(
+                f"generate loop step updates '{step_var.value}', not '{var_tok.value}'",
+                step_var,
+            )
+        step = self.parse_loop_step(var_tok)
+        self.expect_op(")")
+
+        body = A.ModuleDecl(name=f"{module.name}${var_tok.value}", line=tok.line)
+        label: str | None = None
+        if self.at_kw("begin"):
+            self.advance()
+            if self.at_op(":"):
+                self.advance()
+                label = self.expect_ident().value
+            while not self.at_kw("end"):
+                if self.cur.kind is TokKind.EOF:
+                    raise ParseError("unterminated generate for body", tok)
+                self.parse_generate_item(body)
+            self.advance()  # end
+            if self.at_op(":"):
+                self.advance()
+                self.expect_ident()
+        else:
+            self.parse_generate_item(body)
+
+        module.generates.append(
+            A.GenFor(
+                var=var_tok.value,
+                init=init,
+                cond=cond,
+                step=step,
+                body=body,
+                label=label,
+                line=tok.line,
+            )
+        )
+
+    def parse_loop_step(self, var_tok: Token) -> A.Expr:
+        """`i++`, `i--`, `i += k` or `i = expr` -> the new value of the loop var."""
+        here = self.cur
+        if self.at_op("++"):
+            self.advance()
+            return A.Binary(
+                op="+", left=A.Ref(name=var_tok.value, line=here.line, column=here.column),
+                right=A.Number(raw="1", line=here.line, column=here.column),
+                line=here.line, column=here.column,
+            )
+        if self.at_op("--"):
+            self.advance()
+            return A.Binary(
+                op="-", left=A.Ref(name=var_tok.value, line=here.line, column=here.column),
+                right=A.Number(raw="1", line=here.line, column=here.column),
+                line=here.line, column=here.column,
+            )
+        if self.at_op("+=") or self.at_op("-="):
+            op = "+" if self.at_op("+=") else "-"
+            self.advance()
+            delta = self.parse_expr()
+            return A.Binary(
+                op=op, left=A.Ref(name=var_tok.value, line=here.line, column=here.column),
+                right=delta, line=here.line, column=here.column,
+            )
+        self.expect_op("=")
+        return self.parse_expr()
+
+    def parse_for(self) -> A.For:
+        tok = self.advance()  # for
+        self.expect_op("(")
+        while self.at(TokKind.IDENT) and self.cur.value in VAR_TYPES | {"genvar"}:
+            self.advance()
+        var_tok = self.expect_ident()
+        self.expect_op("=")
+        init = self.parse_expr()
+        self.expect_op(";")
+        cond = self.parse_expr()
+        self.expect_op(";")
+        step_var = self.expect_ident()
+        if step_var.value != var_tok.value:
+            raise ParseError(
+                f"for-loop step updates '{step_var.value}', not '{var_tok.value}'",
+                step_var,
+            )
+        step = self.parse_loop_step(var_tok)
+        self.expect_op(")")
+        body = self.parse_stmt_list_until_end()
+        return A.For(
+            var=var_tok.value, init=init, cond=cond, step=step, body=body,
+            line=tok.line,
+        )
 
     def parse_param_statement(self, module: A.ModuleDecl) -> None:
         while self.at(TokKind.IDENT) and self.cur.value in (
@@ -581,7 +740,9 @@ class Parser:
             return self.parse_if()
         if tok.kind is TokKind.IDENT and tok.value in ("case", "casez", "casex"):
             return self.parse_case()
-        if tok.kind is TokKind.IDENT and tok.value in ("for", "while", "repeat", "forever"):
+        if tok.kind is TokKind.IDENT and tok.value == "for":
+            return self.parse_for()
+        if tok.kind is TokKind.IDENT and tok.value in ("while", "repeat", "forever"):
             raise ParseError(
                 f"'{tok.value}' loops in always blocks are not supported yet", tok
             )
@@ -703,6 +864,15 @@ class Parser:
                         line=start.line,
                     )
                     continue
+                if self.at_op("-:"):
+                    self.advance()
+                    width = self.parse_expr()
+                    self.expect_op("]")
+                    expr = A.Slice(
+                        target=expr, msb=msb, lsb=width, part_select=True,
+                        descending=True, line=start.line,
+                    )
+                    continue
                 self.expect_op("]")
                 expr = A.Slice(target=expr, msb=msb, lsb=None, line=start.line)
                 continue
@@ -801,6 +971,12 @@ def _expr_to_text(expr: A.Expr) -> str:
     if isinstance(expr, A.Slice):
         if expr.lsb is None:
             return f"{_expr_to_text(expr.target)}[{_expr_to_text(expr.msb)}]"
+        if expr.part_select:
+            op = "-:" if expr.descending else "+:"
+            return (
+                f"{_expr_to_text(expr.target)}[{_expr_to_text(expr.msb)} {op} "
+                f"{_expr_to_text(expr.lsb)}]"
+            )
         return (
             f"{_expr_to_text(expr.target)}[{_expr_to_text(expr.msb)}:"
             f"{_expr_to_text(expr.lsb)}]"

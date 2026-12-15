@@ -9,6 +9,7 @@ import type { SimulationReport, WaveSignal } from '../types/ir'
 import { useDeskStore } from '../store/useDeskStore'
 import {
   expandRows,
+  filterRows,
   formatValue,
   initialCursor,
   isUnknown,
@@ -19,10 +20,6 @@ import {
   valueAt,
   type WaveRow,
 } from '../circuit/wave'
-
-const AXIS_H = 22
-const ROW_H = 26
-const LABEL_W = 172
 
 const HIGH = '#22d3ee'
 const LOW = '#475569'
@@ -54,16 +51,20 @@ function signalColor(bits: string, bus: boolean): string {
 function Trace({
   row,
   rowTop,
+  rowH,
+  fontSize,
   pixelsPerNs,
   endT,
 }: {
   row: WaveRow
   rowTop: number
+  rowH: number
+  fontSize: number
   pixelsPerNs: number
   endT: number
 }) {
-  const high = rowTop + 6
-  const low = rowTop + 22
+  const high = rowTop + Math.round(rowH * 0.23)
+  const low = rowTop + Math.round(rowH * 0.85)
   const mid = (high + low) / 2
   const bus = row.bit === null && row.width > 1
   const changes = row.changes
@@ -73,7 +74,7 @@ function Trace({
       <text
         x={4}
         y={mid + 3}
-        fontSize={9}
+        fontSize={fontSize}
         fill={UNKNOWN}
         fontFamily="ui-monospace, monospace"
       >
@@ -131,12 +132,12 @@ function Trace({
                 fill="none"
               />
             )}
-            {bus && x1 - x0 > 30 && (
+            {bus && x1 - x0 > fontSize * 3.5 && (
               <text
                 x={(x0 + x1) / 2}
                 y={mid + 3}
                 textAnchor="middle"
-                fontSize={9}
+                fontSize={fontSize}
                 fill={unknown ? UNKNOWN : '#e2e8f0'}
                 fontFamily="ui-monospace, monospace"
               >
@@ -150,11 +151,23 @@ function Trace({
   )
 }
 
-export default function Waveform({ report }: { report: SimulationReport }) {
+export default function Waveform({
+  report,
+  large = false,
+}: {
+  report: SimulationReport
+  large?: boolean
+}) {
+  const axisH = large ? 28 : 22
+  const rowH = large ? 34 : 26
+  const labelW = large ? 220 : 172
+  const fontSize = large ? 11 : 9
+  const labelText = large ? 12 : 10
   const scroller = useRef<HTMLDivElement>(null)
   const plot = useRef<HTMLDivElement>(null)
   const [available, setAvailable] = useState(720)
   const [zoom, setZoom] = useState(1)
+  const [filter, setFilter] = useState('')
   const [expanded, setExpanded] = useState<Set<string>>(new Set())
   const storedCursor = useDeskStore((state) => state.cursorNs)
   const setCursorNs = useDeskStore((state) => state.setCursorNs)
@@ -199,7 +212,8 @@ export default function Waveform({ report }: { report: SimulationReport }) {
     () => expandRows(report.signals, expanded),
     [report, expanded],
   )
-  const plotWidth = Math.max(260, (available - LABEL_W) * zoom)
+  const visibleRows = useMemo(() => filterRows(rows, filter), [rows, filter])
+  const plotWidth = Math.max(260, (available - labelW) * zoom)
   const pixelsPerNs = plotWidth / endT
   const step = tickStep(endT, pixelsPerNs)
   const ticks: number[] = []
@@ -214,13 +228,13 @@ export default function Waveform({ report }: { report: SimulationReport }) {
       : 0
 
   const cursorX = cursorT === null ? null : cursorT * pixelsPerNs
-  const totalHeight = AXIS_H + rows.length * ROW_H
+  const totalHeight = axisH + visibleRows.length * rowH
 
   // The dock sizes itself from this; expanding a bus therefore grows the panel
   // instead of hiding the new rows below the fold.
   useEffect(() => {
-    setWaveRows(rows.length)
-  }, [rows.length, setWaveRows])
+    setWaveRows(visibleRows.length)
+  }, [visibleRows.length, setWaveRows])
 
   const setFromEvent = (clientX: number) => {
     const element = plot.current
@@ -248,7 +262,7 @@ export default function Waveform({ report }: { report: SimulationReport }) {
   const reveal = (t: number) => {
     const element = scroller.current
     if (!element) return
-    const x = LABEL_W + t * pixelsPerNs
+    const x = labelW + t * pixelsPerNs
     const margin = 48
     const left = element.scrollLeft
     const right = left + element.clientWidth
@@ -322,6 +336,27 @@ export default function Waveform({ report }: { report: SimulationReport }) {
           ajustar
         </button>
 
+        <span className="ml-2 text-slate-500">sinal</span>
+        <input
+          value={filter}
+          onChange={(event) => setFilter(event.target.value)}
+          placeholder="filtrar clock, rd…"
+          aria-label="filtrar sinais da onda"
+          className="w-36 rounded border border-slate-700 bg-slate-900/60 px-1.5 text-slate-200 placeholder:text-slate-600 focus:border-cyan-500/50 focus:outline-none"
+        />
+        {filter && (
+          <button
+            onClick={() => setFilter('')}
+            title="limpar filtro"
+            className="rounded border border-slate-700 px-1.5 text-slate-400 hover:text-cyan-200"
+          >
+            ×
+          </button>
+        )}
+        <span className="text-slate-500">
+          {visibleRows.length}/{rows.length}
+        </span>
+
         <span className="ml-2 text-slate-500">cursor</span>
         <span
           data-testid="wave-cursor"
@@ -350,19 +385,24 @@ export default function Waveform({ report }: { report: SimulationReport }) {
         <div
           data-testid="waveform"
           className="flex"
-          style={{ minWidth: LABEL_W + plotWidth }}
+          style={{ minWidth: labelW + plotWidth }}
         >
+          {visibleRows.length === 0 && (
+            <div className="px-4 py-3 font-mono text-[11px] text-slate-500">
+              nenhum sinal corresponde a “{filter}”.
+            </div>
+          )}
           <div
             className="sticky left-0 z-10 shrink-0 bg-[#070c18]"
-            style={{ width: LABEL_W }}
+            style={{ width: labelW }}
           >
             <div
-              className="flex items-center border-b border-slate-800 px-2 font-mono text-[9px] uppercase tracking-wider text-slate-500"
-              style={{ height: AXIS_H }}
+              className="flex items-center border-b border-slate-800 px-2 font-mono uppercase tracking-wider text-slate-500"
+              style={{ height: axisH, fontSize }}
             >
               sinal / valor
             </div>
-            {rows.map((row) => {
+            {visibleRows.map((row) => {
               const change = cursorT === null ? null : valueAt(row.signal, cursorT)
               const text =
                 row.bit === null
@@ -376,7 +416,7 @@ export default function Waveform({ report }: { report: SimulationReport }) {
                 <div
                   key={row.key}
                   className="flex items-center gap-1 border-b border-slate-800/60 px-2"
-                  style={{ height: ROW_H }}
+                  style={{ height: rowH }}
                   title={
                     row.bit === null
                       ? `${row.signal.role} · ${row.width} bit(s)`
@@ -388,7 +428,8 @@ export default function Waveform({ report }: { report: SimulationReport }) {
                       onClick={() => toggle(row.signal.name)}
                       aria-expanded={isOpen}
                       aria-label={`${isOpen ? 'recolher' : 'expandir'} ${row.label}`}
-                      className="w-3 shrink-0 text-[9px] text-slate-500 hover:text-cyan-200"
+                      className="w-3 shrink-0 text-slate-500 hover:text-cyan-200"
+                      style={{ fontSize }}
                     >
                       {isOpen ? '▾' : '▸'}
                     </button>
@@ -396,20 +437,22 @@ export default function Waveform({ report }: { report: SimulationReport }) {
                     <span className="w-3 shrink-0" />
                   )}
                   <span
-                    className={`truncate font-mono text-[10px] ${
+                    className={`truncate font-mono ${
                       row.bit === null
                         ? ROLE_STYLE[row.signal.role]
                         : 'pl-2 text-slate-500'
                     }`}
+                    style={{ fontSize: labelText }}
                   >
                     {row.label}
                   </span>
                   <span
-                    className={`ml-auto shrink-0 font-mono text-[9px] ${
+                    className={`ml-auto shrink-0 font-mono ${
                       text.includes('x') || text.includes('z')
                         ? 'text-rose-300'
                         : 'text-slate-400'
                     }`}
+                    style={{ fontSize }}
                   >
                     {text}
                   </span>
@@ -437,7 +480,7 @@ export default function Waveform({ report }: { report: SimulationReport }) {
                 <g key={`tick.${tick}`}>
                   <line
                     x1={tick * pixelsPerNs}
-                    y1={AXIS_H}
+                    y1={axisH}
                     x2={tick * pixelsPerNs}
                     y2={totalHeight}
                     stroke={GRID}
@@ -446,8 +489,8 @@ export default function Waveform({ report }: { report: SimulationReport }) {
                   />
                   <text
                     x={tick * pixelsPerNs + 3}
-                    y={13}
-                    fontSize={9}
+                    y={large ? 16 : 13}
+                    fontSize={fontSize}
                     fill="#64748b"
                     fontFamily="ui-monospace, monospace"
                   >
@@ -457,9 +500,9 @@ export default function Waveform({ report }: { report: SimulationReport }) {
               ))}
               <line
                 x1={0}
-                y1={AXIS_H}
+                y1={axisH}
                 x2={plotWidth}
-                y2={AXIS_H}
+                y2={axisH}
                 stroke="#1e293b"
                 shapeRendering="crispEdges"
               />
@@ -468,9 +511,9 @@ export default function Waveform({ report }: { report: SimulationReport }) {
                 <line
                   key={`sample.${t}`}
                   x1={t * pixelsPerNs}
-                  y1={AXIS_H - 4}
+                  y1={axisH - 4}
                   x2={t * pixelsPerNs}
-                  y2={AXIS_H}
+                  y2={axisH}
                   stroke="#334155"
                   strokeWidth={1}
                   shapeRendering="crispEdges"
@@ -481,17 +524,17 @@ export default function Waveform({ report }: { report: SimulationReport }) {
                 <g>
                   <rect
                     x={0}
-                    y={AXIS_H}
+                    y={axisH}
                     width={resetWidth}
-                    height={totalHeight - AXIS_H}
+                    height={totalHeight - axisH}
                     fill="rgba(244, 63, 94, 0.06)"
                   />
                   {resetWidth > 44 && (
                     <text
                       x={resetWidth - 4}
-                      y={AXIS_H + 9}
+                      y={axisH + 9}
                       textAnchor="end"
-                      fontSize={8}
+                      fontSize={large ? 10 : 8}
                       fill="#7f3346"
                       fontFamily="ui-monospace, monospace"
                     >
@@ -501,21 +544,23 @@ export default function Waveform({ report }: { report: SimulationReport }) {
                 </g>
               )}
 
-              {rows.map((row, index) => {
-                const rowTop = AXIS_H + index * ROW_H
+              {visibleRows.map((row, index) => {
+                const rowTop = axisH + index * rowH
                 return (
                   <g key={row.key}>
                     <line
                       x1={0}
-                      y1={rowTop + ROW_H}
+                      y1={rowTop + rowH}
                       x2={plotWidth}
-                      y2={rowTop + ROW_H}
+                      y2={rowTop + rowH}
                       stroke="#0f172a"
                       shapeRendering="crispEdges"
                     />
                     <Trace
                       row={row}
                       rowTop={rowTop}
+                      rowH={rowH}
+                      fontSize={fontSize}
                       pixelsPerNs={pixelsPerNs}
                       endT={endT}
                     />
@@ -527,7 +572,7 @@ export default function Waveform({ report }: { report: SimulationReport }) {
                 <>
                   <line
                     x1={cursorX}
-                    y1={AXIS_H}
+                    y1={axisH}
                     x2={cursorX}
                     y2={totalHeight}
                     stroke={CURSOR}
@@ -537,19 +582,22 @@ export default function Waveform({ report }: { report: SimulationReport }) {
                   />
                   <rect
                     x={Math.min(Math.max(cursorX - 26, 0), plotWidth - 58)}
-                    y={2}
-                    width={56}
-                    height={14}
+                    y={large ? 4 : 2}
+                    width={large ? 66 : 56}
+                    height={large ? 18 : 14}
                     rx={2}
                     fill="#78350f"
                     stroke={CURSOR}
                     strokeWidth={0.8}
                   />
                   <text
-                    x={Math.min(Math.max(cursorX - 26, 0), plotWidth - 58) + 28}
-                    y={12.5}
+                    x={
+                      Math.min(Math.max(cursorX - 26, 0), plotWidth - 58) +
+                      (large ? 33 : 28)
+                    }
+                    y={large ? 17 : 12.5}
                     textAnchor="middle"
-                    fontSize={9}
+                    fontSize={fontSize}
                     fill="#fde68a"
                     fontFamily="ui-monospace, monospace"
                   >

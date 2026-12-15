@@ -57,6 +57,11 @@ def eval_const(expr: A.Expr, env: dict[str, int]) -> int | None:
                 "/": lambda: a // b if b else 0, "%": lambda: a % b if b else 0,
                 "<<": lambda: a << b, ">>": lambda: a >> b,
                 "&": lambda: a & b, "|": lambda: a | b, "^": lambda: a ^ b,
+                "&&": lambda: int(bool(a) and bool(b)),
+                "||": lambda: int(bool(a) or bool(b)),
+                "==": lambda: int(a == b), "!=": lambda: int(a != b),
+                "<": lambda: int(a < b), "<=": lambda: int(a <= b),
+                ">": lambda: int(a > b), ">=": lambda: int(a >= b),
             }[expr.op]()
         except (KeyError, ValueError):
             return None
@@ -437,6 +442,385 @@ def _build_value(target: str, stmts: list[A.Stmt], line: int) -> A.Expr | None:
 
 
 # --------------------------------------------------------------------------- #
+# --------------------------------------------------------------------------- #
+# loops: unroll with constant bounds
+# --------------------------------------------------------------------------- #
+MAX_LOOP_ITERATIONS = 256
+
+
+def _subst(expr: A.Expr, name: str, value: int) -> A.Expr:
+    """Replace ``name`` by the literal ``value`` inside an expression tree."""
+    if isinstance(expr, A.Ref):
+        if expr.name == name:
+            return A.Number(raw=str(value), line=expr.line, column=expr.column)
+        return expr
+    if isinstance(expr, A.Unary):
+        return A.Unary(op=expr.op, operand=_subst(expr.operand, name, value),
+                       line=expr.line, column=expr.column)
+    if isinstance(expr, A.Binary):
+        return A.Binary(op=expr.op, left=_subst(expr.left, name, value),
+                        right=_subst(expr.right, name, value),
+                        line=expr.line, column=expr.column)
+    if isinstance(expr, A.Ternary):
+        return A.Ternary(cond=_subst(expr.cond, name, value),
+                         then=_subst(expr.then, name, value),
+                         otherwise=_subst(expr.otherwise, name, value),
+                         line=expr.line, column=expr.column)
+    if isinstance(expr, A.Slice):
+        return A.Slice(target=_subst(expr.target, name, value),
+                       msb=_subst(expr.msb, name, value),
+                       lsb=_subst(expr.lsb, name, value) if expr.lsb else None,
+                       part_select=expr.part_select,
+                       descending=expr.descending,
+                       line=expr.line, column=expr.column)
+    if isinstance(expr, A.Concat):
+        return A.Concat(items=[_subst(i, name, value) for i in expr.items],
+                        line=expr.line, column=expr.column)
+    if isinstance(expr, A.Repeat):
+        return A.Repeat(count=_subst(expr.count, name, value),
+                        item=_subst(expr.item, name, value),
+                        line=expr.line, column=expr.column)
+    if isinstance(expr, A.Call):
+        return A.Call(name=expr.name,
+                      args=[_subst(a, name, value) for a in expr.args],
+                      line=expr.line, column=expr.column)
+    return expr
+
+
+def _subst_stmts(stmts: list[A.Stmt], name: str, value: int) -> list[A.Stmt]:
+    out: list[A.Stmt] = []
+    for stmt in stmts:
+        if isinstance(stmt, A.Assign):
+            out.append(A.Assign(lhs=_subst(stmt.lhs, name, value),
+                                rhs=_subst(stmt.rhs, name, value),
+                                nonblocking=stmt.nonblocking,
+                                line=stmt.line, column=stmt.column))
+        elif isinstance(stmt, A.Begin):
+            out.append(A.Begin(stmts=_subst_stmts(stmt.stmts, name, value),
+                               line=stmt.line, column=stmt.column))
+        elif isinstance(stmt, A.If):
+            out.append(A.If(cond=_subst(stmt.cond, name, value),
+                            then=_subst_stmts(stmt.then, name, value),
+                            otherwise=(
+                                _subst_stmts(stmt.otherwise, name, value)
+                                if stmt.otherwise is not None else None
+                            ),
+                            line=stmt.line, column=stmt.column))
+        elif isinstance(stmt, A.Case):
+            out.append(A.Case(
+                kind=stmt.kind, subject=_subst(stmt.subject, name, value),
+                items=[A.CaseItem(labels=(
+                    [_subst(l, name, value) for l in item.labels]
+                    if item.labels is not None else None
+                ), body=_subst_stmts(item.body, name, value))
+                    for item in stmt.items],
+                line=stmt.line, column=stmt.column))
+        elif isinstance(stmt, A.For):
+            out.append(A.For(var=stmt.var,
+                             init=_subst(stmt.init, name, value),
+                             cond=_subst(stmt.cond, name, value),
+                             step=_subst(stmt.step, name, value),
+                             body=_subst_stmts(stmt.body, name, value),
+                             line=stmt.line, column=stmt.column))
+        else:
+            out.append(stmt)
+    return out
+
+
+def _loop_values(var: str, init: A.Expr, cond: A.Expr, step: A.Expr,
+                 env: dict[str, int], diag, line: int) -> list[int] | None:
+    """Evaluate a for-loop header to its concrete iteration values.
+
+    ``None`` means "not unrollable": the caller turns that into a diagnostic.
+    A loop whose step does not progress is rejected instead of spinning.
+    """
+    local = dict(env)
+    value = eval_const(init, local)
+    if value is None:
+        diag("SV2018",
+             f"for-loop over '{var}' has a non-constant start value; the loop "
+             "was not unrolled", line)
+        return None
+    values: list[int] = []
+    for _ in range(MAX_LOOP_ITERATIONS):
+        local[var] = value
+        test = eval_const(cond, local)
+        if test is None:
+            diag("SV2018",
+                 f"for-loop condition on '{var}' is not constant; the loop was "
+                 "not unrolled", line)
+            return None
+        if not test:
+            return values
+        values.append(value)
+        next_value = eval_const(step, local)
+        if next_value is None:
+            diag("SV2018",
+                 f"for-loop step on '{var}' is not constant; the loop was not "
+                 "unrolled", line)
+            return None
+        if next_value == value:
+            diag("SV2018",
+                 f"for-loop over '{var}' does not progress; the loop was not "
+                 "unrolled", line)
+            return None
+        value = next_value
+    diag("SV2018",
+         f"for-loop over '{var}' exceeds {MAX_LOOP_ITERATIONS} iterations; the "
+         "loop was not unrolled", line)
+    return None
+
+
+def _unroll_stmts(stmts: list[A.Stmt], env: dict[str, int], diag) -> list[A.Stmt]:
+    out: list[A.Stmt] = []
+    for stmt in stmts:
+        if isinstance(stmt, A.For):
+            values = _loop_values(stmt.var, stmt.init, stmt.cond, stmt.step,
+                                  env, diag, stmt.line)
+            if values is None:
+                continue
+            for value in values:
+                inner_env = {**env, stmt.var: value}
+                body = _subst_stmts(stmt.body, stmt.var, value)
+                out.extend(_unroll_stmts(body, inner_env, diag))
+        elif isinstance(stmt, A.Begin):
+            out.append(A.Begin(stmts=_unroll_stmts(stmt.stmts, env, diag),
+                               line=stmt.line, column=stmt.column))
+        elif isinstance(stmt, A.If):
+            out.append(A.If(
+                cond=stmt.cond,
+                then=_unroll_stmts(stmt.then, env, diag),
+                otherwise=(
+                    _unroll_stmts(stmt.otherwise, env, diag)
+                    if stmt.otherwise is not None else None
+                ),
+                line=stmt.line, column=stmt.column,
+            ))
+        elif isinstance(stmt, A.Case):
+            out.append(A.Case(
+                kind=stmt.kind, subject=stmt.subject,
+                items=[A.CaseItem(labels=item.labels,
+                                  body=_unroll_stmts(item.body, env, diag))
+                       for item in stmt.items],
+                line=stmt.line, column=stmt.column,
+            ))
+        else:
+            out.append(stmt)
+    return out
+
+
+# --------------------------------------------------------------------------- #
+# bit-blasted assignments: `q[i] <= d[i]` (after unrolling) -> one vector value
+# --------------------------------------------------------------------------- #
+def _const_bit(expr: A.Expr, widths: dict[str, int]) -> tuple[str, int, int] | None:
+    """(name, bit, width) for `q[k]` with constant k, else None."""
+    if not isinstance(expr, A.Slice) or expr.lsb is not None:
+        return None
+    if not isinstance(expr.target, A.Ref):
+        return None
+    index = eval_const(expr.msb, {})
+    width = widths.get(expr.target.name)
+    if index is None or width is None or not 0 <= index < width:
+        return None
+    return expr.target.name, index, width
+
+
+def _compose_vector(name: str, width: int, bits: dict[int, A.Expr],
+                    hold: bool, line: int) -> A.Expr | None:
+    if not hold and len(bits) < width:
+        return None
+    exprs = [bits.get(bit, A.Ref(name=name, line=line)) for bit in range(width - 1, -1, -1)]
+    raws = {e.raw for e in exprs if isinstance(e, A.Number)}
+    if len(raws) == 1 and all(isinstance(e, A.Number) for e in exprs):
+        return A.Number(raw=next(iter(raws)), line=line)
+    return A.Concat(items=exprs, line=line)
+
+
+def _merge_bit_assigns(stmts: list[A.Stmt], widths: dict[str, int],
+                       hold: bool, diag) -> list[A.Stmt]:
+    """Collapse `q[0]=…; q[1]=…;` (one unrolled loop) into `q = {…, …}`.
+
+    Only constant bit selects are merged, and only inside one statement list:
+    merging across an if/else would change which branch drives which bit.
+    """
+    out: list[A.Stmt] = []
+    for stmt in stmts:
+        if isinstance(stmt, A.Begin):
+            out.append(A.Begin(
+                stmts=_merge_bit_assigns(stmt.stmts, widths, hold, diag),
+                line=stmt.line, column=stmt.column))
+        elif isinstance(stmt, A.If):
+            out.append(A.If(
+                cond=stmt.cond,
+                then=_merge_bit_assigns(stmt.then, widths, hold, diag),
+                otherwise=(
+                    _merge_bit_assigns(stmt.otherwise, widths, hold, diag)
+                    if stmt.otherwise is not None else None
+                ),
+                line=stmt.line, column=stmt.column))
+        elif isinstance(stmt, A.Case):
+            out.append(A.Case(
+                kind=stmt.kind, subject=stmt.subject,
+                items=[A.CaseItem(labels=item.labels,
+                                  body=_merge_bit_assigns(item.body, widths, hold, diag))
+                       for item in stmt.items],
+                line=stmt.line, column=stmt.column))
+        else:
+            out.append(stmt)
+
+    groups: dict[str, list[tuple[int, A.Assign, int]]] = {}
+    whole_targets: set[str] = set()
+    for index, stmt in enumerate(out):
+        if not isinstance(stmt, A.Assign):
+            continue
+        hit = _const_bit(stmt.lhs, widths)
+        if hit is None:
+            if isinstance(stmt.lhs, A.Ref):
+                whole_targets.add(stmt.lhs.name)
+            continue
+        name, bit, _ = hit
+        groups.setdefault(name, []).append((index, stmt, bit))
+
+    drop: set[int] = set()
+    for name, entries in groups.items():
+        if name in whole_targets or len(entries) < 2:
+            continue
+        width = widths[name]
+        bits: dict[int, A.Expr] = {}
+        for _, stmt, bit in entries:
+            bits[bit] = stmt.rhs
+        merged = _compose_vector(name, width, bits, hold, entries[0][1].line)
+        if merged is None:
+            diag("SV2019",
+                 f"loop assigns only {len(bits)} of {width} bits of '{name}'; "
+                 "the partial vector assignment was not merged", entries[0][1].line)
+            continue
+        first_index, first_stmt, _ = entries[0]
+        out[first_index] = A.Assign(
+            lhs=A.Ref(name=name, line=first_stmt.line),
+            rhs=merged,
+            nonblocking=first_stmt.nonblocking,
+            line=first_stmt.line, column=first_stmt.column,
+        )
+        drop.update(index for index, _, _ in entries[1:])
+    return [stmt for index, stmt in enumerate(out) if index not in drop]
+
+
+def _merge_continuous(assigns: list[A.ContinuousAssign], widths: dict[str, int],
+                      diag) -> list[A.ContinuousAssign]:
+    """The same merge for `generate for`-style `assign y[i] = …;` lists."""
+    groups: dict[str, list[tuple[int, A.ContinuousAssign, int]]] = {}
+    whole_targets: set[str] = set()
+    for index, assign in enumerate(assigns):
+        hit = _const_bit(assign.lhs, widths)
+        if hit is None:
+            if isinstance(assign.lhs, A.Ref):
+                whole_targets.add(assign.lhs.name)
+            continue
+        name, bit, _ = hit
+        groups.setdefault(name, []).append((index, assign, bit))
+
+    drop: set[int] = set()
+    merged_by_index: dict[int, A.ContinuousAssign] = {}
+    for name, entries in groups.items():
+        if name in whole_targets or len(entries) < 2:
+            continue
+        width = widths[name]
+        bits = {bit: assign.rhs for _, assign, bit in entries}
+        merged = _compose_vector(name, width, bits, False, entries[0][1].line)
+        if merged is None:
+            diag("SV2019",
+                 f"loop drives only {len(bits)} of {width} bits of '{name}'; the "
+                 "partial vector assignment was not merged", entries[0][1].line)
+            continue
+        first_index, first, _ = entries[0]
+        merged_by_index[first_index] = A.ContinuousAssign(
+            lhs=A.Ref(name=name, line=first.line), rhs=merged, line=first.line)
+        drop.update(index for index, _, _ in entries[1:])
+
+    out: list[A.ContinuousAssign] = []
+    for index, assign in enumerate(assigns):
+        if index in drop:
+            continue
+        out.append(merged_by_index.get(index, assign))
+    return out
+
+
+# --------------------------------------------------------------------------- #
+# generate: unroll module-scope loops into instances / assigns / signals
+# --------------------------------------------------------------------------- #
+def _subst_module(md: A.ModuleDecl, name: str, value: int) -> A.ModuleDecl:
+    return A.ModuleDecl(
+        name=md.name,
+        signals=[
+            A.SignalDecl(names=s.names, kind=s.kind,
+                         packed_dims=[(_subst(m, name, value), _subst(l, name, value))
+                                      for m, l in s.packed_dims],
+                         signed=s.signed, line=s.line)
+            for s in md.signals
+        ],
+        always=[
+            A.AlwaysBlock(kind=b.kind, edges=b.edges,
+                          body=_subst_stmts(b.body, name, value), line=b.line)
+            for b in md.always
+        ],
+        assigns=[
+            A.ContinuousAssign(lhs=_subst(a.lhs, name, value),
+                               rhs=_subst(a.rhs, name, value), line=a.line)
+            for a in md.assigns
+        ],
+        instances=[
+            A.InstanceDecl(module=i.module, name=i.name,
+                           connections=[(pin, _subst(expr, name, value) if expr else None)
+                                        for pin, expr in i.connections],
+                           line=i.line)
+            for i in md.instances
+        ],
+        generates=[
+            A.GenFor(var=g.var, init=_subst(g.init, name, value),
+                     cond=_subst(g.cond, name, value),
+                     step=_subst(g.step, name, value),
+                     body=_subst_module(g.body, name, value),
+                     label=g.label, line=g.line)
+            for g in md.generates
+        ],
+        constants=dict(md.constants), line=md.line,
+    )
+
+
+def _expand_generates(decl: A.ModuleDecl, env: dict[str, int],
+                      diag) -> tuple[
+                          list[A.SignalDecl], list[A.AlwaysBlock],
+                          list[A.ContinuousAssign], list[A.InstanceDecl],
+                      ]:
+    signals: list[A.SignalDecl] = []
+    always: list[A.AlwaysBlock] = []
+    assigns: list[A.ContinuousAssign] = []
+    instances: list[A.InstanceDecl] = []
+
+    def expand(gen: A.GenFor, prefix: str) -> None:
+        values = _loop_values(gen.var, gen.init, gen.cond, gen.step, env,
+                              diag, gen.line)
+        if values is None:
+            return
+        for value in values:
+            body = _subst_module(gen.body, gen.var, value)
+            here = f"{prefix}{gen.label or 'gen'}[{value}]."
+            for gen2 in body.generates:
+                expand(gen2, here)
+            signals.extend(body.signals)
+            always.extend(body.always)
+            assigns.extend(body.assigns)
+            for inst in body.instances:
+                instances.append(A.InstanceDecl(
+                    module=inst.module, name=f"{here}{inst.name}",
+                    connections=inst.connections, line=inst.line))
+
+    for gen in decl.generates:
+        expand(gen, "")
+    return signals, always, assigns, instances
+
+
 def elaborate_module(decl: A.ModuleDecl, file: str,
                      known_modules: set[str],
                      known_ports: dict[str, dict[str, tuple[str, int]]] | None = None
@@ -489,7 +873,7 @@ def elaborate_module(decl: A.ModuleDecl, file: str,
         declared[p.name] = sig
         module.signals.append(sig)
 
-    for s in decl.signals:
+    def add_signal(s: A.SignalDecl) -> None:
         w = width_of(s.packed_dims)
         kind = SignalKind.WIRE
         if s.kind in ("logic", "reg", "bit", "integer"):
@@ -506,8 +890,24 @@ def elaborate_module(decl: A.ModuleDecl, file: str,
             declared[name] = sig
             module.signals.append(sig)
 
+    for s in decl.signals:
+        add_signal(s)
+
     b = _Builder(module=module, file=file)
     b.consts = dict(decl.constants)
+
+    # A generate loop is a module-level `for`: unroll it before anything reads
+    # the item lists, so instances/assigns behave like hand-written ones.
+    gen_signals, gen_always, gen_assigns, gen_instances = _expand_generates(
+        decl, env, b.diag)
+    for s in gen_signals:
+        add_signal(s)
+
+    blocks = list(decl.always) + gen_always
+    assigns = list(decl.assigns) + gen_assigns
+    instances = list(decl.instances) + gen_instances
+    widths = {sig.name: sig.width for sig in module.signals}
+
     for sig in module.signals:
         b.nets[sig.name] = Net(name=sig.name, width=sig.width, source=sig.source)
 
@@ -516,9 +916,16 @@ def elaborate_module(decl: A.ModuleDecl, file: str,
     # ------------------------------------------------------------------ #
     register_targets: dict[str, Register] = {}
 
-    for block in decl.always:
+    for block in blocks:
+        clocked = block.kind in ("always", "always_ff") and any(
+            e in ("posedge", "negedge") for e, _ in block.edges
+        )
+        body = _merge_bit_assigns(
+            _unroll_stmts(block.body, dict(env), b.diag), widths,
+            hold=clocked, diag=b.diag,
+        )
         lhs_names: list[str] = []
-        for stmt in _walk_assigns(block.body):
+        for stmt in _walk_assigns(body):
             name = _signal_of(stmt.lhs)
             if name and name not in lhs_names:
                 lhs_names.append(name)
@@ -545,7 +952,7 @@ def elaborate_module(decl: A.ModuleDecl, file: str,
         latch_targets: set[str] = set()
         if block.kind in ("always_comb", "always_latch"):
             for name in lhs_names:
-                if not _assigned_unconditionally(block.body, name):
+                if not _assigned_unconditionally(body, name):
                     latch_targets.add(name)
 
         for target in lhs_names:
@@ -568,21 +975,21 @@ def elaborate_module(decl: A.ModuleDecl, file: str,
             # ---- reset classification ---------------------------------- #
             reset: ResetInfo | None = None
             reset_value: str | None = None
-            operating: list[A.Stmt] = block.body
+            operating: list[A.Stmt] = body
 
             if reset_signal is not None:
-                if _has_top_reset(block.body, reset_signal):
-                    value = _reset_value(block.body, target)
-                    polarity = _reset_polarity_in(block.body, reset_signal)
+                if _has_top_reset(body, reset_signal):
+                    value = _reset_value(body, target)
+                    polarity = _reset_polarity_in(body, reset_signal)
                     reset = ResetInfo(
                         signal=reset_signal, type=ResetType.ASYNC,
                         polarity=polarity, value=value,
                     )
                     reset_value = value
-                    operating = _strip_reset(block.body, reset_signal)
+                    operating = _strip_reset(body, reset_signal)
 
             if reset is None and block.kind in ("always", "always_ff") and clock_signal:
-                sync = _sync_reset(block.body, target)
+                sync = _sync_reset(body, target)
                 if sync is not None:
                     sig_name, polarity, value = sync
                     reset = ResetInfo(
@@ -590,7 +997,7 @@ def elaborate_module(decl: A.ModuleDecl, file: str,
                         polarity=polarity, value=value,
                     )
                     reset_value = value
-                    operating = _strip_reset(block.body, sig_name)
+                    operating = _strip_reset(body, sig_name)
 
             value_expr = _build_value(target, operating, block.line)
             if value_expr is None:
@@ -684,24 +1091,33 @@ def elaborate_module(decl: A.ModuleDecl, file: str,
     # ------------------------------------------------------------------ #
     # continuous assignments
     # ------------------------------------------------------------------ #
-    for assign in decl.assigns:
+    bit_drivers: dict[str, dict[int, Endpoint]] = {}
+
+    def drive(lhs: A.Expr, ep: Endpoint) -> None:
+        """Record a driver, keeping `y[3]` distinct from the whole `y`."""
+        hit = _const_bit(lhs, widths)
+        if hit is not None:
+            name, bit, _ = hit
+            bit_drivers.setdefault(name, {})[bit] = ep
+            b.nets.setdefault(name, Net(name=name, width=widths[name]))
+            return
+        name = _signal_of(lhs)
+        if name is None:
+            return
+        if name in b.drivers:
+            b.diag("SV2003", f"'{name}' has multiple drivers",
+                   getattr(lhs, "line", None), Severity.WARNING)
+        b.drivers[name] = ep
+        b.nets.setdefault(name, Net(name=name, width=b.net_width(name)))
+
+    assigns = _merge_continuous(assigns, widths, b.diag)
+    for assign in assigns:
         lhs_name = _signal_of(assign.lhs)
         if lhs_name is None:
             b.diag("SV2012", "unsupported assignment target", assign.line)
             continue
-        if lhs_name in b.drivers:
-            b.diag("SV2003", f"'{lhs_name}' has multiple drivers", assign.line,
-                   Severity.WARNING)
         ep = b.lower(assign.rhs)
-        if ep.component.startswith("net:"):
-            src_net = ep.component[4:]
-            driver = b.nets.get(src_net)
-            b.drivers[lhs_name] = (
-                Endpoint(component=f"net:{src_net}", pin="y")
-            )
-        else:
-            b.drivers[lhs_name] = ep
-        b.nets.setdefault(lhs_name, Net(name=lhs_name, width=b.net_width(lhs_name)))
+        drive(assign.lhs, ep)
 
     # ------------------------------------------------------------------ #
     # ports as components
@@ -735,7 +1151,7 @@ def elaborate_module(decl: A.ModuleDecl, file: str,
     # ------------------------------------------------------------------ #
     # instances
     # ------------------------------------------------------------------ #
-    for inst in decl.instances:
+    for inst in instances:
         inst_id = f"{decl.name}.$inst.{inst.name}"
         if inst.module not in known_modules:
             b.diag("SV2001",
@@ -781,13 +1197,44 @@ def elaborate_module(decl: A.ModuleDecl, file: str,
                        inst.line)
                 continue
             if direction == "output":
-                b.drivers[net_name] = Endpoint(component=inst_id, pin=pname)
+                if net_name is None:
+                    b.diag("SV2016",
+                           f"instance '{inst.name}' port '{pname}' drives a "
+                           "non-net expression; only nets and constant bit "
+                           "selects are supported", inst.line)
+                    continue
+                drive(expr, Endpoint(component=inst_id, pin=pname))
             elif direction == "inout":
                 b.diag("SV2017",
                        f"instance '{inst.name}' uses inout port '{pname}', which is "
                        "not supported", inst.line)
             else:
-                b.pending.append((Endpoint(component=f"net:{net_name}", pin="y"), inst_id, pname, width))
+                b.pending.append((b.lower(expr), inst_id, pname, width))
+
+    # Bits driven individually (a generate loop over instances, or `y[0]` by
+    # hand) are assembled into one vector once every bit has a driver. The
+    # assembly uses the same `concat` operator a user-written `{...}` would.
+    for base, bits in bit_drivers.items():
+        width = widths.get(base, max(bits) + 1)
+        missing = [bit for bit in range(width) if bit not in bits]
+        if missing:
+            b.diag("SV2019",
+                   f"only {width - len(missing)} of {width} bits of '{base}' are "
+                   f"driven individually (missing {missing[:4]}); the vector was "
+                   "not assembled", None)
+            continue
+        if base in b.drivers:
+            b.diag("SV2003", f"'{base}' is driven both as a vector and per bit",
+                   None, Severity.WARNING)
+        parts = [bits[bit] for bit in range(width - 1, -1, -1)]
+        pins = [
+            Pin(name=f"in{i}", direction=PortDirection.INPUT, width=b._ep_width(ep))
+            for i, ep in enumerate(parts)
+        ] + [Pin(name="y", direction=PortDirection.OUTPUT, width=width)]
+        cid = b.new_op("concat", pins, width, 0)
+        for i, ep in enumerate(parts):
+            b.pending.append((ep, cid, f"in{i}", b._ep_width(ep)))
+        b.drivers[base] = Endpoint(component=cid, pin="y")
 
     # ------------------------------------------------------------------ #
     # resolve nets into connections
