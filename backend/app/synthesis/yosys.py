@@ -23,6 +23,7 @@ import tempfile
 from pathlib import Path
 
 from ..core.config import settings
+from ..core.toolenv import tool_env
 from ..models.ir import (
     Diagnostic,
     Module,
@@ -111,7 +112,7 @@ def run_yosys(top_module: str, files: list[tuple[str, str]]) -> SynthesisReport:
                 text=True,
                 timeout=YOSYS_TIMEOUT,
                 shell=False,
-                env={"PATH": "/usr/local/bin:/usr/bin:/bin"},
+                env=tool_env(binary),
             )
         except subprocess.TimeoutExpired:
             return SynthesisReport(

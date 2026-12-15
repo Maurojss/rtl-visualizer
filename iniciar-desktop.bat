@@ -41,6 +41,18 @@ echo Instalando janela desktop ^(pywebview^)...
 if errorlevel 1 echo Aviso: pywebview nao instalou; usarei o navegador padrao.
 
 :run
+rem Ferramentas EDA portateis (Yosys/Icarus) empacotadas no pacote Windows.
+rem Execucao local sem container: use apenas com RTL proprio/confiavel.
+if exist "tools\bin\yosys.exe" (
+  set "RTLV_YOSYS_BIN=%~dp0tools\bin\yosys.exe"
+  set "RTLV_ALLOW_UNSANDBOXED_SYNTHESIS=1"
+)
+if exist "tools\bin\iverilog.exe" (
+  set "RTLV_IVERILOG_BIN=%~dp0tools\bin\iverilog.exe"
+  set "RTLV_ALLOW_UNSANDBOXED_SIMULATION=1"
+  set "PATH=%~dp0tools\bin;%PATH%"
+)
+
 if not exist "frontend\dist\index.html" (
   where npm >nul 2>nul
   if errorlevel 1 (

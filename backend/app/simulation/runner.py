@@ -24,6 +24,7 @@ from functools import lru_cache
 from pathlib import Path
 
 from ..core.config import settings
+from ..core.toolenv import sibling_binary, tool_env
 
 COMPILE_TIMEOUT = 20
 RUN_TIMEOUT = 20
@@ -167,6 +168,7 @@ def _run_local(binary: str, sources: list[tuple[str, str]], bench: str) -> SimRu
     with tempfile.TemporaryDirectory(prefix="rtlv-sim-") as tmp:
         work = Path(tmp)
         names = _write_sources(work, sources, bench)
+        env = tool_env(binary)
         compile_command = [binary, "-g2012", "-o", "sim.vvp", "tb.sv", *names]
         try:
             # Iverilog argv is fixed here, shell=False.
@@ -177,7 +179,7 @@ def _run_local(binary: str, sources: list[tuple[str, str]], bench: str) -> SimRu
                 text=True,
                 timeout=COMPILE_TIMEOUT,
                 shell=False,
-                env={"PATH": "/usr/local/bin:/usr/bin:/bin"},
+                env=env,
             )
         except subprocess.TimeoutExpired:
             return SimRun(error=f"iverilog exceeded {COMPILE_TIMEOUT}s")
@@ -195,13 +197,13 @@ def _run_local(binary: str, sources: list[tuple[str, str]], bench: str) -> SimRu
         try:
             # Vvp comes from the checked Icarus install, shell=False.
             simulated = subprocess.run(  # nosec B603 B607
-                ["vvp", "-n", "sim.vvp"],
+                [sibling_binary(binary, "vvp"), "-n", "sim.vvp"],
                 cwd=work,
                 capture_output=True,
                 text=True,
                 timeout=RUN_TIMEOUT,
                 shell=False,
-                env={"PATH": "/usr/local/bin:/usr/bin:/bin"},
+                env=env,
             )
         except subprocess.TimeoutExpired:
             return SimRun(error=f"the simulation exceeded {RUN_TIMEOUT}s")

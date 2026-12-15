@@ -58,11 +58,15 @@ O workflow `.github/workflows/build-windows.yml` também gera esse zip em um
 runner `windows-latest`: rode pela aba **Actions** (workflow_dispatch) ou crie
 uma tag `v*`; o zip fica nos artifacts do workflow.
 
-## Síntese e simulação no Windows
+## Síntese e simulação (netlist e testbench) no Windows
 
-O projeto não executa código do usuário fora de sandbox por padrão. Se você
-tiver Yosys e/ou Icarus Verilog instalados localmente e confiar no RTL que está
-analisando, pode liberar a execução local (só para RTL próprio):
+O pacote portátil inclui Yosys e Icarus Verilog para Windows em `tools\bin`;
+o `iniciar.bat` detecta esses binários e liga a síntese e a simulação locais.
+Sem eles (ou no código-fonte), a netlist e a simulação ficam `unavailable`.
+
+No Windows não há container: a execução é local, sem isolamento. Use apenas
+com RTL próprio ou confiável. Se você instalar Yosys/Icarus por conta própria,
+aponte as variáveis abaixo antes de abrir o app:
 
 ```powershell
 $env:RTLV_ALLOW_UNSANDBOXED_SYNTHESIS = "1"

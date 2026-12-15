@@ -16,6 +16,6 @@ Observacoes:
     "Mais informacoes" -> "Executar assim mesmo" (o pacote nao e assinado).
   - O pacote foi feito para Windows 10/11 64 bits (x64).
 
-Recursos opcionais (Yosys / Icarus Verilog) nao vem incluidos: sem eles a
-analise, o esquematico e os exemplos funcionam normalmente, e sintese/simulacao
-aparecem como "unavailable" com o motivo.
+O pacote inclui Yosys e Icarus Verilog portateis em tools\bin, entao a
+netlist (sintese) e a simulacao/testbench funcionam sem instalar nada. A
+execucao e local, sem container: use apenas com RTL proprio/confiavel.
