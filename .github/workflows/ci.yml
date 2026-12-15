@@ -47,7 +47,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - name: bandit (gate: skips justificados em bandit.yaml)
+      - name: "bandit (gate: skips justificados em bandit.yaml)"
         run: |
           pip install bandit
           bandit -q -r app -c bandit.yaml -x app/__pycache__
