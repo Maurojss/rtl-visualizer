@@ -5,9 +5,11 @@ from __future__ import annotations
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
 
 from .api.routes import API_VERSION, router
 from .core.config import settings
+from .core.paths import frontend_dist
 
 
 def create_app() -> FastAPI:
@@ -45,6 +47,12 @@ def create_app() -> FastAPI:
         return response
 
     app.include_router(router)
+
+    # When the frontend has been built (npm run build), serve it from the same
+    # origin as the API: one process, one port, no Vite proxy needed.
+    dist = frontend_dist()
+    if dist is not None:
+        app.mount("/", StaticFiles(directory=str(dist), html=True), name="frontend")
     return app
 
 

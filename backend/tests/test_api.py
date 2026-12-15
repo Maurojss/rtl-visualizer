@@ -18,6 +18,18 @@ def counter_bytes() -> bytes:
     return (EXAMPLES / "counter" / "counter.sv").read_bytes()
 
 
+def test_built_frontend_is_served_from_root_when_present():
+    from app.core.paths import frontend_dist
+
+    if frontend_dist() is None:
+        pytest.skip("frontend/dist not built")
+    r = client.get("/")
+    assert r.status_code == 200
+    assert "text/html" in r.headers["content-type"]
+    assert '<div id="root">' in r.text
+    assert client.get("/api/health").json()["status"] == "ok"
+
+
 def test_health_reports_limits_and_tool_availability():
     r = client.get("/api/health")
     assert r.status_code == 200

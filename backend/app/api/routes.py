@@ -4,13 +4,13 @@ from __future__ import annotations
 
 import asyncio
 import json
-from pathlib import Path
 
 from fastapi import APIRouter, File, Form, HTTPException, Request, UploadFile
 
 from ..analyzers import slang_frontend
 from ..analyzers.engine import AnalysisLimitError, analyze_sources
 from ..core.config import settings
+from ..core.paths import repo_root
 from ..security.ratelimit import limiter
 from ..security.uploads import UploadRejected, validate
 from ..simulation import engine as simulation_engine
@@ -19,7 +19,7 @@ from ..synthesis import yosys
 
 router = APIRouter(prefix="/api", tags=["rtl"])
 
-REPO_ROOT = Path(__file__).resolve().parents[3]
+REPO_ROOT = repo_root()
 EXAMPLES_DIR = REPO_ROOT / "examples"
 API_VERSION = "0.1.0"
 

@@ -113,6 +113,14 @@ O script casa pela linha de comando dentro deste diretório, não pela porta —
 dentro de um user namespace o `ss` não consegue dizer qual pid tem o socket, e
 um kill por porta poderia atingir outro projeto.
 
+### No Windows
+
+Duplo clique em `iniciar.bat` (interface no navegador) ou
+`iniciar-desktop.bat` (janela nativa com `pywebview`). O `.exe` Windows é
+gerado com `scripts\windows\build.ps1` ou pelo workflow
+`.github/workflows/build-windows.yml`. Passo a passo completo em
+[`docs/WINDOWS.md`](docs/WINDOWS.md).
+
 ### Em Endless OS, dentro de um toolbox
 
 O `/usr` do host é somente leitura, então as ferramentas de EDA ficam num

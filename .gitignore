@@ -20,6 +20,10 @@ dist/
 .idea/
 .vscode/
 
+# Builds Windows / empacotamento
+dist-windows/
+build-windows/
+
 # Locais
 .env
 .env.*
