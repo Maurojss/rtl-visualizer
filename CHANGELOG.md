@@ -4,8 +4,19 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), semver.
 
 ## [0.6.5] — 2026-12-14
 
+### Adicionado
+
+- **Gate de análise estática no CI**: o `backend/bandit.yaml` documenta cada
+  achado dispensado (`B108` dos `--tmpfs` de container) e os `# nosec`
+  pontuais justificam `B404`/`B603`/`B607` nas chamadas de argv fixo. O job
+  deixou de ser informativo: agora o bandit falha o build.
+
 ### Corrigido
 
+- `slang_frontend.py` engolia exceção com `except: pass` ao ler a localização de
+  um diagnóstico; virou `_location()`, que devolve `None` explícito.
+- `vcd.py` usava a variável `token` para palavras-chave do VCD, nome que o
+  bandit sinaliza como possível senha — renomeada para `keyword`.
 - **Exportar PNG mostrava só o recorte da tela**: o botão `PNG` capturava o
   viewport visível, escalado junto com o zoom, com os botões e badges por cima.
   Agora a imagem é gerada a partir dos limites dos nós (`getNodesBounds`), com

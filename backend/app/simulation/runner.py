@@ -16,7 +16,8 @@ Nothing here guesses a waveform. If the tool is absent, the report says so.
 from __future__ import annotations
 
 import shutil
-import subprocess
+# Fixed argv, never a shell string.
+import subprocess  # nosec B404
 import tempfile
 from dataclasses import dataclass
 from functools import lru_cache
@@ -60,7 +61,8 @@ def image_present(image: str) -> bool:
     if podman is None:
         return False
     try:
-        proc = subprocess.run(
+        # Fixed argv, shell=False.
+        proc = subprocess.run(  # nosec B603
             [podman, "image", "exists", image],
             capture_output=True, text=True, timeout=10, shell=False,
         )
@@ -167,7 +169,8 @@ def _run_local(binary: str, sources: list[tuple[str, str]], bench: str) -> SimRu
         names = _write_sources(work, sources, bench)
         compile_command = [binary, "-g2012", "-o", "sim.vvp", "tb.sv", *names]
         try:
-            compiled = subprocess.run(
+            # Iverilog argv is fixed here, shell=False.
+            compiled = subprocess.run(  # nosec B603
                 compile_command,
                 cwd=work,
                 capture_output=True,
@@ -190,7 +193,8 @@ def _run_local(binary: str, sources: list[tuple[str, str]], bench: str) -> SimRu
             )
 
         try:
-            simulated = subprocess.run(
+            # Vvp comes from the checked Icarus install, shell=False.
+            simulated = subprocess.run(  # nosec B603 B607
                 ["vvp", "-n", "sim.vvp"],
                 cwd=work,
                 capture_output=True,
@@ -229,7 +233,8 @@ def _run_local(binary: str, sources: list[tuple[str, str]], bench: str) -> SimRu
 
 def _binary_version(binary: str) -> str:
     try:
-        proc = subprocess.run(
+        # Version probe, shell=False.
+        proc = subprocess.run(  # nosec B603
             [binary, "-V"], capture_output=True, text=True, timeout=5, shell=False
         )
         return (proc.stdout or "") + (proc.stderr or "")
@@ -274,7 +279,7 @@ def _run_sandboxed(sources: list[tuple[str, str]], bench: str) -> SimRun:
             podman, "run", "--rm",
             *HARDENING,
             "--memory", "256m",
-            "--tmpfs", "/tmp:rw,noexec,nosuid,size=16m",
+            "--tmpfs", "/tmp:rw,noexec,nosuid,size=16m",  # tmpfs inside the container, not a host path
             "-v", f"{src}:/work/src:ro",
             "-v", f"{out}:/work/out:rw",
             settings.simulation_image,
@@ -282,7 +287,8 @@ def _run_sandboxed(sources: list[tuple[str, str]], bench: str) -> SimRun:
         ]
 
         try:
-            proc = subprocess.run(
+            # Podman argv is fixed here, shell=False.
+            proc = subprocess.run(  # nosec B603
                 command, capture_output=True, text=True,
                 timeout=settings.simulation_timeout_seconds, shell=False,
             )

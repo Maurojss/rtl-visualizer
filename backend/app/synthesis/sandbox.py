@@ -17,7 +17,8 @@ falls back to the documented policy (synthesis stays disabled).
 from __future__ import annotations
 
 import shutil
-import subprocess
+# Fixed argv, never a shell string.
+import subprocess  # nosec B404
 import tempfile
 from dataclasses import dataclass, field
 from functools import lru_cache
@@ -38,7 +39,8 @@ def image_present(image: str) -> bool:
     if podman is None:
         return False
     try:
-        proc = subprocess.run(
+        # Fixed argv, shell=False.
+        proc = subprocess.run(  # nosec B603
             [podman, "image", "exists", image],
             capture_output=True, text=True, timeout=10, shell=False,
         )
@@ -121,7 +123,7 @@ def run_yosys(top_module: str, files: list[tuple[str, str]]) -> SandboxRun:
             "--security-opt", "no-new-privileges",
             "--pids-limit", "64",
             "--memory", "512m",
-            "--tmpfs", "/tmp:rw,noexec,nosuid,size=32m",
+            "--tmpfs", "/tmp:rw,noexec,nosuid,size=32m",  # tmpfs inside the container, not a host path
             "-v", f"{src}:/work/src:ro",
             "-v", f"{out}:/work/out:rw",
             settings.sandbox_image,
@@ -129,7 +131,8 @@ def run_yosys(top_module: str, files: list[tuple[str, str]]) -> SandboxRun:
         ]
 
         try:
-            proc = subprocess.run(
+            # Podman argv is fixed here, shell=False.
+            proc = subprocess.run(  # nosec B603
                 command, capture_output=True, text=True,
                 timeout=PODMAN_TIMEOUT, shell=False,
             )

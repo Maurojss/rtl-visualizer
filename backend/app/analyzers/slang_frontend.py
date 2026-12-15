@@ -67,6 +67,24 @@ def _compile(files: list[tuple[str, str]]):
     return api, source_manager, compilation
 
 
+def _location(diag, source_manager) -> tuple[str | None, int | None, int | None]:
+    """File/line/column for a diagnostic, or all ``None`` when unavailable.
+
+    A diagnostic without location is normal (some slang errors are global) and
+    must not abort the whole check, so the failure is folded into the return
+    value instead of being swallowed at the call site.
+    """
+    try:
+        location = diag.location
+        return (
+            source_manager.getFileName(location) or None,
+            int(source_manager.getLineNumber(location)) or None,
+            int(source_manager.getColumnNumber(location)) or None,
+        )
+    except Exception:
+        return None, None, None
+
+
 def check_sources(files: list[tuple[str, str]]) -> IndependentCheck:
     """Parse the sources with slang and report its diagnostics."""
     api = _api()
@@ -106,14 +124,7 @@ def check_sources(files: list[tuple[str, str]]) -> IndependentCheck:
         else:
             warnings += 1
 
-        file_name = line = column = None
-        try:
-            location = diag.location
-            file_name = source_manager.getFileName(location) or None
-            line = int(source_manager.getLineNumber(location)) or None
-            column = int(source_manager.getColumnNumber(location)) or None
-        except Exception:
-            pass
+        file_name, line, column = _location(diag, source_manager)
 
         try:
             message = engine.formatMessage(diag)

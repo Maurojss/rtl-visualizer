@@ -39,17 +39,19 @@ jobs:
 
   static-analysis:
     runs-on: ubuntu-latest
-    continue-on-error: true
+    defaults:
+      run:
+        working-directory: backend
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - name: bandit
+      - name: bandit (gate: skips justificados em bandit.yaml)
         run: |
           pip install bandit
-          bandit -q -r backend/app -x backend/app/__pycache__
+          bandit -q -r app -c bandit.yaml -x app/__pycache__
       - name: pip-audit (informativo)
         run: |
           pip install pip-audit
-          pip-audit -r backend/requirements.txt || true
+          pip-audit -r requirements.txt || true

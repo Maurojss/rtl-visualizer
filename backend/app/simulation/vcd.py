@@ -72,8 +72,8 @@ def parse(text: str) -> ParsedVcd:
             continue
 
         if line.startswith("$"):
-            token = line.split()[0]
-            if token == "$timescale":
+            keyword = line.split()[0]
+            if keyword == "$timescale":
                 buffer = line
                 while "$end" not in buffer and index < len(lines):
                     buffer += " " + lines[index].strip()
@@ -81,14 +81,14 @@ def parse(text: str) -> ParsedVcd:
                 match = _TIMESCALE.search(buffer.replace("$timescale", ""))
                 if match:
                     timescale_ns = int(match.group(1)) * _SCALE_NS[match.group(2)]
-            elif token == "$scope":
+            elif keyword == "$scope":
                 parts = line.split()
                 if len(parts) >= 3:
                     scopes.append(parts[2])
-            elif token == "$upscope":
+            elif keyword == "$upscope":
                 if scopes:
                     scopes.pop()
-            elif token == "$var":
+            elif keyword == "$var":
                 parts = line.split()
                 if len(parts) >= 5:
                     try:

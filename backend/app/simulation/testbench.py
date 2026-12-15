@@ -138,7 +138,8 @@ def build(
     ]
     outputs = [p.name for p in module.ports if p.direction == PortDirection.OUTPUT]
 
-    rng = random.Random(seed)
+    # Testbench stimulus, not cryptographic.
+    rng = random.Random(seed)  # nosec B311
     stimulus: list[dict[str, str]] = []
     for index in range(cycles):
         values = {

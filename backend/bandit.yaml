@@ -1,0 +1,18 @@
+# Bandit config for the backend.
+#
+# Run locally the same way CI does:
+#   .venv/bin/python -m bandit -q -r app -c bandit.yaml
+#
+# Every skip below is a finding that the code genuinely triggers, so it is
+# suppressed explicitly here instead of with scattered `# nosec` comments.
+# Anything not listed here keeps failing the build.
+
+skips:
+  # B108 (hardcoded_tmp_directory): the only "/tmp" literals are podman --tmpfs
+  # mount options for the *inside* of the sandbox container. No host temporary
+  # path is hardcoded: real work directories come from tempfile.TemporaryDirectory.
+  - B108
+
+# Inline `# nosec` is still used where a single call site is the exception
+# (B404 import, B603/B607 on the fixed-argv subprocess calls). Those comments
+# are on the exact line and state the reason on the line above.

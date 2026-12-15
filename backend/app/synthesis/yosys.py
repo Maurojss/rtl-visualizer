@@ -17,7 +17,8 @@ from __future__ import annotations
 
 import json
 import shutil
-import subprocess
+# Fixed argv, never a shell string.
+import subprocess  # nosec B404
 import tempfile
 from pathlib import Path
 
@@ -102,7 +103,8 @@ def run_yosys(top_module: str, files: list[tuple[str, str]]) -> SynthesisReport:
         script.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
         try:
-            proc = subprocess.run(
+            # Yosys argv is fixed here, shell=False.
+            proc = subprocess.run(  # nosec B603
                 [binary, "-q", "-s", str(script.name)],
                 cwd=workdir,
                 capture_output=True,
@@ -211,8 +213,11 @@ def _netlist_modules(netlist: dict) -> tuple[list[Module], list[Diagnostic]]:
 
 def _parse_version(binary: str) -> str | None:
     try:
-        out = subprocess.run(
-            [binary, "-V"], capture_output=True, text=True, timeout=5, shell=False
+        # Version probe, shell=False.
+        out = subprocess.run(  # nosec B603
+            # Binary is resolved by the env check.
+            [binary, "-V"],  # nosec B607
+            capture_output=True, text=True, timeout=5, shell=False,
         )
         return (out.stdout or "").strip().splitlines()[0][:120]
     except Exception:
