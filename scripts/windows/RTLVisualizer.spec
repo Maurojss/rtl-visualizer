@@ -6,7 +6,9 @@ from pathlib import Path
 
 from PyInstaller.utils.hooks import collect_submodules
 
-root = Path(SPECPATH).resolve().parents[2]
+# SPECPATH is the directory containing this .spec file
+# (<repo>/scripts/windows), so the repo root is one level above scripts/.
+root = Path(SPECPATH).resolve().parents[1]
 backend = root / "backend"
 if str(backend) not in sys.path:
     sys.path.insert(0, str(backend))
