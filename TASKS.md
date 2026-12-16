@@ -83,6 +83,10 @@ Formato: `[P]` prioridade (1 maior), `[área]`. Tarefa só fecha com evidência.
       28 px para ~52–77 px). Evidência: `layout.test.ts` com laço de acumulador
 - [x] `[P2][sim]` mesma seed e mesmos ciclos reproduzem o mesmo traço; `state`
       interno confere com a porta `state_out` em toda borda
+- [x] `[P1][qa]` CI Windows monta o pacote portátil, verifica dependências
+      DLL/VPI e roda `/api/analyze` + `/api/simulate` no `counter.sv` com o
+      Python e o Yosys/Icarus embutidos. Evidência:
+      `.github/workflows/windows-smoke.yml` + `scripts/smoke_test.py`
 
 ## Bloqueado
 

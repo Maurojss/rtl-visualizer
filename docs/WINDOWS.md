@@ -58,6 +58,12 @@ O workflow `.github/workflows/build-windows.yml` também gera esse zip em um
 runner `windows-latest`: rode pela aba **Actions** (workflow_dispatch) ou crie
 uma tag `v*`; o zip fica nos artifacts do workflow.
 
+O workflow `.github/workflows/windows-smoke.yml` monta o pacote portátil com
+`scripts/build_portable.py`, verifica as DLLs/VPI e roda
+`scripts/smoke_test.py`: sobe a API com o `python\python.exe` embutido, analisa
+o `counter.sv` (netlist Yosys) e simula o mesmo módulo (VCD do Icarus). Se uma
+dependência do pacote faltar, o CI falha antes da release.
+
 ## Síntese e simulação (netlist e testbench) no Windows
 
 O pacote portátil inclui Yosys e Icarus Verilog para Windows em `tools\bin`;
