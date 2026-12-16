@@ -1,0 +1,7 @@
+# Runtime-only dependencies used by the portable Windows package.
+# Kept separate from requirements.txt so the bundle does not ship pytest.
+fastapi>=0.115,<1
+uvicorn>=0.34,<1
+pydantic>=2.10,<3
+python-multipart>=0.0.20,<1
+httpx>=0.28,<1
